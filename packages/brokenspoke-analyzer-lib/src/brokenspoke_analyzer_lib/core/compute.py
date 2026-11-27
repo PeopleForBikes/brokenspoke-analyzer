@@ -8,6 +8,7 @@ compute the BNA scores.
 import pathlib
 import typing
 from dataclasses import (
+    KW_ONLY,
     asdict,
     dataclass,
 )
@@ -29,6 +30,8 @@ def execute_sql_file_shim(
     bind_params: typing.Mapping[str, typing.Any] | None = None,
 ) -> None:
     """Shim to allow partial func creation of the execute_sql_file function."""
+    logger.debug(f"Execute {sql_file}")
+    logger.debug(f"{bind_params=}")
     dbcore.execute_sql_file(engine, sql_directory / sql_file, bind_params)
 
 
@@ -39,7 +42,7 @@ NB_PBL_SEARCH_VALS: typing.Final[dict[str, int]] = {
     "pbl_max_gap_dist_m": 40,
 }
 
-NB_SIGCTL: typing.Final[dict[str, int]] = {
+NB_SIGCTL_SEARCH_DIST: typing.Final[dict[str, int]] = {
     "sigctl_search_dist": 25,
 }
 
@@ -85,10 +88,10 @@ def features(
         ("bike_infra.sql", NB_PBL_SEARCH_VALS),
         ("class_adjustments.sql", None),
         ("legs.sql", None),
-        ("signalized.sql", NB_SIGCTL),
-        ("stops.sql", NB_SIGCTL),
-        ("rrfb.sql", NB_SIGCTL),
-        ("island.sql", NB_SIGCTL),
+        ("signalized.sql", NB_SIGCTL_SEARCH_DIST),
+        ("stops.sql", NB_SIGCTL_SEARCH_DIST),
+        ("rrfb.sql", NB_SIGCTL_SEARCH_DIST),
+        ("island.sql", NB_SIGCTL_SEARCH_DIST),
     )
     for script, bind_params in sql_scripts:
         dbcore.execute_sql_file(
@@ -102,6 +105,8 @@ class RoadDefaults:
 
     default_speed: int
     default_lanes: int
+    default_parking: int = 1
+    default_parking_width: int = 8
     default_facility_width: int = 5
 
 
@@ -141,7 +146,6 @@ def stress(
     # Calculating stress.
     logger.info("Calculating stress")
 
-    # (script_name, bind_params | None, description)
     sql_scripts: tuple[tuple[str, dict[str, typing.Any] | None, str], ...] = (
         ("stress_motorway-trunk.sql", None, "Motorway/Trunk routes"),
         ("stress_segments_higher_order.sql", PRIMARY_DEFAULTS, "Primary routes"),
@@ -213,7 +217,7 @@ SCORE: typing.Final[dict[str, int]] = {
 # Define the piecewise Scoring parts for population and jobs access.
 PIECEWISE_SCORING: typing.Final[dict[str, int | float]] = {
     "max_score": 1,
-    "step1": 0.3,
+    "step1": 0.03,
     "score1": 0.1,
     "step2": 0.2,
     "score2": 0.4,
@@ -222,7 +226,7 @@ PIECEWISE_SCORING: typing.Final[dict[str, int | float]] = {
 }
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Access:
     """Define the Access parts."""
 
@@ -232,7 +236,7 @@ class Access:
     max_score: int = 1
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class TrailAccess(Access):
     """Inherited class to add the Path Constraints."""
 
@@ -243,56 +247,42 @@ class TrailAccess(Access):
     min_bbox_length: int = 3300
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclass(frozen=True)
 class Destination:
     """Define the Destination parts."""
 
     name: str
-    tolerance: int | None = None
     access: Access
+    _: KW_ONLY
+    tolerance: int | None = None
+
+    def __format__(self, format_spec: str) -> str:
+        """Format the Destination name."""
+        return format(self.name, format_spec)
 
 
 DESTINATIONS: typing.Final[tuple[Destination, ...]] = (
-    Destination(name="colleges", tolerance=100, access=Access(first=0.7)),
+    Destination("colleges", Access(first=0.7), tolerance=100),
     Destination(
-        name="community_centers",
-        tolerance=50,
-        access=Access(first=0.4, second=0.2, third=0.1),
+        "community_centers", Access(first=0.4, second=0.2, third=0.1), tolerance=50
     ),
-    Destination(
-        name="doctors",
-        tolerance=50,
-        access=Access(first=0.4, second=0.2, third=0.1),
-    ),
-    Destination(
-        name="dentists",
-        tolerance=50,
-        access=Access(first=0.4, second=0.2, third=0.1),
-    ),
-    Destination(name="hospitals", tolerance=50, access=Access(first=0.7)),
-    Destination(
-        name="pharmacies",
-        tolerance=50,
-        access=Access(first=0.4, second=0.2, third=0.1),
-    ),
-    Destination(
-        name="parks", tolerance=50, access=Access(first=0.3, second=0.2, third=0.2)
-    ),
-    Destination(
-        name="retail",
-        tolerance=50,
-        access=Access(first=0.4, second=0.2, third=0.1),
-    ),
-    Destination(name="transit", tolerance=75, access=Access(first=0.6)),
-    Destination(name="universities", tolerance=150, access=Access(first=0.7)),
-    Destination(name="schools", access=Access(first=0.3, second=0.2, third=0.2)),
-    Destination(name="social_services", access=Access(first=0.7)),
-    Destination(name="supermarkets", access=Access(first=0.6, second=0.2)),
+    Destination("doctors", Access(first=0.4, second=0.2, third=0.1), tolerance=50),
+    Destination("dentists", Access(first=0.4, second=0.2, third=0.1), tolerance=50),
+    Destination("hospitals", Access(first=0.7), tolerance=50),
+    Destination("pharmacies", Access(first=0.4, second=0.2, third=0.1), tolerance=50),
+    Destination("parks", Access(first=0.3, second=0.2, third=0.2), tolerance=50),
+    Destination("retail", Access(first=0.4, second=0.2, third=0.1), tolerance=50),
+    Destination("transit", Access(first=0.6), tolerance=75),
+    Destination("universities", Access(first=0.7), tolerance=150),
+    Destination("schools", Access(first=0.3, second=0.2, third=0.2)),
+    Destination("social_services", Access(first=0.7)),
+    Destination("supermarkets", Access(first=0.6, second=0.2)),
 )
 
 # Separate trails beacuse they are scored but have no import script.
+# They also have additional access constraints provided in a subclass.
 TRAIL_DESTINATION: typing.Final = Destination(
-    name="trails", access=TrailAccess(first=0.7, second=0.2)
+    "trails", TrailAccess(first=0.7, second=0.2)
 )
 
 
@@ -379,16 +369,14 @@ def connectivity(
             bind_params["cluster_tolerance"] = destination.tolerance
         dbcore.execute_sql_file(
             engine,
-            sql_destination_script_dir / f"{destination.name}.sql",
+            sql_destination_script_dir / f"{destination}.sql",
             bind_params,
         )
 
     # Accesses.
     logger.info("METRICS: Accesses")
     for destination in (*DESTINATIONS, TRAIL_DESTINATION):
-        execute_sql(
-            f"access_{destination.name}.sql", bind_params=asdict(destination.access)
-        )
+        execute_sql(f"access_{destination}.sql", bind_params=asdict(destination.access))
 
     # Access overall.
     execute_sql("access_overall.sql", bind_params=SCORE)
