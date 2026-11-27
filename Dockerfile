@@ -1,4 +1,9 @@
-FROM python:3.13.9-slim-trixie AS base
+# The version of uv building the image (builder stage) and shipped in the dev
+# container. Bump it on purpose: an unpinned uv can change the exported
+# requirements or break the build with no change in this repository.
+ARG UV_VERSION=0.13.10
+
+FROM python:3.15.2-slim-trixie AS base
 
 FROM base AS osm2pgrouting3
 RUN apt-get update \
@@ -12,7 +17,8 @@ RUN apt-get update \
   libexpat1-dev \
   libpqxx-dev
 WORKDIR /usr/src/
-RUN git clone https://github.com/pgRouting/osm2pgrouting.git \
+# Keep in sync with OSM2PGROUTING_VERSION in .github/workflows/e2e.yaml.
+RUN git clone --branch v3.0.0 --depth 1 https://github.com/pgRouting/osm2pgrouting.git \
   && cd osm2pgrouting \
   && cmake -H. -Bbuild \
   && cd build/ \
@@ -29,9 +35,10 @@ RUN apt-get update \
   proj-bin \
   && apt-get clean \
   && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+ARG UV_VERSION
 WORKDIR /usr/src/app
 COPY . .
-RUN pip install uv \
+RUN pip install "uv==${UV_VERSION}" \
   && uv export --all-packages --no-emit-workspace --format requirements-txt --all-extras --no-group dev --no-hashes -o requirements.txt \
   && mkdir -p deps \
   && pip wheel -r requirements.txt -w deps \
@@ -61,8 +68,8 @@ COPY --from=builder /usr/src/app/dist ./pkg/dist
 COPY --from=osm2pgrouting3 /usr/src/osm2pgrouting/build/osm2pgrouting /usr/bin/osm2pgrouting
 RUN  pip install pkg/deps/* \
   && pip install \
-  pkg/dist/brokenspoke_analyzer_lib-*-py3-none-any.whl \
-  pkg/dist/brokenspoke_analyzer_cli-*-py3-none-any.whl \
+  pkg/dist/bna_lib-*-py3-none-any.whl \
+  pkg/dist/bna_cli-*-py3-none-any.whl \
   && rm -fr /usr/src/app/pkg \
   && addgroup --system --gid 1001 bna \
   && adduser --system --uid 1001 bna \
@@ -70,6 +77,7 @@ RUN  pip install pkg/deps/* \
 ENTRYPOINT [ "bna" ]
 
 FROM main AS dev
+ARG UV_VERSION
 RUN apt-get update && apt-get install -y --no-install-recommends \
   build-essential \
   curl \
@@ -85,7 +93,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN deluser --remove-home bna \
   && delgroup --only-if-empty bna \
   && chown -R root:root /usr/src/app \
-  && pip install uv \
+  && pip install "uv==${UV_VERSION}" \
   && useradd --create-home --shell /bin/bash bna
 RUN curl -o /etc/bash_completion.d/git-completion.bash \
   https://raw.githubusercontent.com/git/git/master/contrib/completion/git-completion.bash

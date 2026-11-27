@@ -1,10 +1,13 @@
 set positional-arguments
 
-lib_pkg := "packages/brokenspoke-analyzer-lib"
-cli_pkg := "packages/brokenspoke-analyzer-cli"
-src_dirs := lib_pkg / "src" + " " + cli_pkg / "src"
-test_dirs := lib_pkg / "tests" + " " + cli_pkg / "tests"
-sql_dir := lib_pkg / "src/brokenspoke_analyzer_lib/scripts/sql"
+pkg := "packages"
+lib_pkg := pkg / "lib"
+cache_warmer_pkg := pkg / "cache-warmer"
+cli_pkg := pkg / "cli"
+batch_pkg := pkg / "batch"
+src_dirs := lib_pkg / "src" + " " + cli_pkg / "src" + " " + cache_warmer_pkg / "src" + " " + batch_pkg / "src"
+test_dirs := lib_pkg / "tests" + " " + cli_pkg / "tests" + " " + cache_warmer_pkg / "tests" + " " + batch_pkg / "tests"
+sql_dir := lib_pkg / "src/bna/lib/scripts/sql"
 utils_dir := "utils"
 docker_image := "ghcr.io/peopleforbikes/brokenspoke-analyzer"
 e2e_test_dir := "integration"
@@ -12,7 +15,7 @@ e2e_cities_csv := e2e_test_dir / "e2e-cities.csv"
 e2e_cities_json := e2e_test_dir / "e2e-cities.json"
 
 # Meta task running ALL the CI tasks at onces.
-ci: lint docs test
+ci: lint docs test check-wheels
 
 # Meta task running all the linters at once.
 lint: lint-md lint-python lint-sql lint-uv
@@ -29,8 +32,10 @@ lint-python:
     uv run ty check {{ src_dirs }} {{ test_dirs }}
 
 # Lint SQL files.
+# Only the repository configuration is read, in a single process, so the
+# recipe also runs inside sandboxes denying access outside the repository.
 lint-sql:
-    uv run sqlfluff lint {{ sql_dir }}
+    uv run sqlfluff lint --ignore-local-config --config pyproject.toml --processes 1 {{ sql_dir }}
 
 # Check uv.lock is synced
 lint-uv:
@@ -55,7 +60,16 @@ fmt-python:
 
 # Run the unit tests across all the workspace members.
 test *extra_args='':
-    uv run pytest --cov=brokenspoke_analyzer_lib --cov=brokenspoke_analyzer_cli -x $@
+    uv run pytest --cov=bna.lib --cov=bna.cli --cov=bna.cache_warmer --cov=bna.batch -x $@
+
+# Build every member's wheel and check its contents.
+check-wheels:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    wheel_dir="$(mktemp -d)"
+    trap 'rm -rf "${wheel_dir}"' EXIT
+    uv build --all-packages --wheel --quiet --out-dir "${wheel_dir}"
+    uv run python utils/check_wheels.py "${wheel_dir}"
 
 # Build the documentation
 docs:
@@ -121,13 +135,12 @@ nono-claude-login:
     nono run --profile nolabs-ai/claude --allow-launch-services -- claude "/login"
 
 # Use nono sandbox for Claude.
-nono-claude profile="claude":
+nono-claude profile="pfb-claude":
     nono run --allow-cwd --profile {{ profile }} -- claude
 
 # Use nono sandbox for Claude -- no internet, skip-permissions.
-nono-claude-danger profile="claude":
+nono-claude-danger profile="pfb-claude":
     nono run \
     --allow-cwd \
-    --allow-domain github.com \
     --profile {{ profile }} \
     -- claude --dangerously-skip-permissions
