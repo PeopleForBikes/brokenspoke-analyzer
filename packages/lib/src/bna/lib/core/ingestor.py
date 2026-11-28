@@ -359,21 +359,38 @@ def manage_speed_limits(
 
     # Validate data to prevent moving forward with corrupted values.
     logger.info("Validating the speed data...")
-    retrieve_default_speed_limits(engine)
+    retrieve_default_speed_limit(engine)
 
 
-def retrieve_default_speed_limits(engine: Engine) -> tuple[int | None, int | None]:
-    """Retrieve the state and city default speed limits."""
+def retrieve_default_speed_limit(engine: Engine) -> int:
+    """Retrieve the default residential speed limit.
+
+    Returns the city default if set, otherwise the state default.
+
+    Raises:
+        ValueError: If the table is empty, or if both the city and state
+            speeds are NULL.
+    """
     query = f"SELECT state_speed, city_speed FROM {RESIDENTIAL_SPEED_LIMIT_TABLE};"
     with engine.connect() as conn:
-        result = conn.execute(text(query))
-        row = result.first()
-        if row:
-            state_speed = int(row.state_speed) if row.state_speed else None
-            city_speed = int(row.city_speed) if row.city_speed else None
-            logger.debug(f"{state_speed=} | {city_speed=}")
-            return state_speed, city_speed
-        raise ValueError(f"no value found in the {RESIDENTIAL_SPEED_LIMIT_TABLE} table")
+        row = conn.execute(text(query)).first()
+
+        if row is None:
+            raise ValueError(f"no value found in the {RESIDENTIAL_SPEED_LIMIT_TABLE} table")
+
+        state_speed = int(row.state_speed) if row.state_speed is not None else None
+        city_speed = int(row.city_speed) if row.city_speed is not None else None
+        logger.debug(f"{state_speed=} | {city_speed=}")
+
+        if city_speed is not None:
+            return city_speed
+        if state_speed is not None:
+            return state_speed
+
+        raise ValueError(
+            f"both state_speed and city_speed are NULL in the "
+            f"{RESIDENTIAL_SPEED_LIMIT_TABLE} table"
+        )
 
 
 def rename_neighborhood_tables(engine: Engine) -> None:

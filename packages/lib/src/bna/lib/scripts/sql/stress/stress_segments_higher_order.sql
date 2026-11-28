@@ -7,13 +7,13 @@
 --      tertiary
 --      (and all _links)
 -- Input variables:
---      :class -> functional class to operate on
+--      :functional_class -> functional class to operate on
 --      :default_speed -> assumed speed limit
 --      :default_lanes -> assumed number of lanes
 --      :default_facility_width -> assumed width of bike facility
 ----------------------------------------
 UPDATE neighborhood_ways SET ft_seg_stress = NULL, tf_seg_stress = NULL
-WHERE functional_class IN (':class', ':class' || '_link');
+WHERE functional_class IN (':functional_class', ':functional_class' || '_link');
 
 -- ft direction
 UPDATE neighborhood_ways
@@ -117,4 +117,4 @@ SET
                 ELSE 3
             END
     END
-WHERE functional_class IN (':class', ':class' || '_link');
+WHERE functional_class IN (':functional_class', ':functional_class' || '_link');

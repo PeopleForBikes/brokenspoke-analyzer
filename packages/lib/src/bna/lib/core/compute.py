@@ -75,7 +75,7 @@ def features(
         "DELETE FROM neighborhood_osm_full_line WHERE bicycle='no' and highway='path';",
     )
 
-    # Setting values on road segments.
+    # Setting values on road segments and intersections.
     logger.info("Setting values on road segments and intersections")
     sql_scripts: tuple[tuple[str, dict[str, typing.Any] | None], ...] = (
         ("one_way.sql", None),
@@ -97,79 +97,69 @@ def features(
         execute_sql(pathlib.Path("features") / sql_script, bind_params)
 
 
-@dataclass(frozen=True, kw_only=True)
-class RoadDefaults:
-    """Define the Road Class Defaults."""
+@dataclass(frozen=True)
+class FunctionalClassDefaults:
+    """Define the functional class defaults."""
 
+    functional_class: str
+    _kw_only: KW_ONLY
     default_speed: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class HigherOrderDefaults(FunctionalClassDefaults):
+    """Subclass defaults for higher-order roads."""
+
     default_lanes: int
-    default_parking: int = 1
-    default_parking_width: int = 8
     default_facility_width: int = 5
 
 
-PRIMARY_DEFAULTS: typing.Final[dict[str, str | int]] = {
-    "class": "primary",
-    **asdict(RoadDefaults(default_speed=40, default_lanes=2)),
-}
-SECONDARY_DEFAULTS: typing.Final[dict[str, str | int]] = {
-    "class": "secondary",
-    **asdict(RoadDefaults(default_speed=40, default_lanes=2)),
-}
-TERTIARY_DEFAULTS: typing.Final[dict[str, str | int]] = {
-    "class": "tertiary",
-    **asdict(RoadDefaults(default_speed=30, default_lanes=1)),
-}
+PRIMARY_DEFAULTS: typing.Final[HigherOrderDefaults] = HigherOrderDefaults(
+    "primary", default_speed=40, default_lanes=2
+)
+SECONDARY_DEFAULTS: typing.Final[HigherOrderDefaults] = HigherOrderDefaults(
+    "secondary", default_speed=40, default_lanes=2
+)
+TERTIARY_DEFAULTS: typing.Final[HigherOrderDefaults] = HigherOrderDefaults(
+    "tertiary", default_speed=30, default_lanes=1
+)
+UNCLASSIFIED_DEFAULTS: typing.Final[FunctionalClassDefaults] = FunctionalClassDefaults(
+    "unclassified", default_speed=25
+)
 
-TERTIARY_INTS_DEFAULTS: typing.Final[dict[str, int]] = {
-    "primary_speed": 40,
-    "secondary_speed": 40,
-    "primary_lanes": 2,
-    "secondary_lanes": 2,
+TERTIARY_INT_DEFAULTS: typing.Final[dict[str, int]] = {
+    "primary_speed": PRIMARY_DEFAULTS.default_speed,
+    "primary_lanes": PRIMARY_DEFAULTS.default_lanes,
+    "secondary_speed": SECONDARY_DEFAULTS.default_speed,
+    "secondary_lanes": SECONDARY_DEFAULTS.default_lanes,
 }
-LESSER_INTS_DEFAULTS: typing.Final[dict[str, int]] = {
-    **TERTIARY_INTS_DEFAULTS,
-    "tertiary_speed": 30,
-    "tertiary_lanes": 1,
+LESSER_INT_DEFAULTS: typing.Final[dict[str, int]] = {
+    **TERTIARY_INT_DEFAULTS,
+    "tertiary_speed": TERTIARY_DEFAULTS.default_speed,
+    "tertiary_lanes": TERTIARY_DEFAULTS.default_lanes,
 }
 
 
 def stress(
     engine: Engine,
     sql_script_dir: pathlib.Path,
-    state_default_speed: int | None,
-    city_default_speed: int | None,
+    city_default_speed: int,
 ) -> None:
     """Compute stress levels."""
     # Calculating stress.
     logger.info("Calculating stress")
+    # Define residential inside function due to variablity of speed.
+    residential_defaults = FunctionalClassDefaults(
+        "residential", default_speed=city_default_speed
+    )
 
     sql_scripts: tuple[tuple[str, dict[str, typing.Any] | None], ...] = (
         ("stress_motorway-trunk.sql", None),
-        ("stress_segments_higher_order.sql", PRIMARY_DEFAULTS),
-        ("stress_segments_higher_order.sql", SECONDARY_DEFAULTS),
-        ("stress_segments_higher_order.sql", TERTIARY_DEFAULTS),
-        (
-            "stress_segments_lower_order_res.sql",
-            {
-                "class": "residential",
-                "default_lanes": 1,
-                "default_parking": 1,
-                "default_roadway_width": 27,
-                "state_default": state_default_speed,
-                "city_default": city_default_speed,
-            },
-        ),
-        (
-            "stress_segments_lower_order.sql",
-            {
-                "class": "unclassified",
-                "default_speed": 25,
-                "default_lanes": 1,
-                "default_parking": 1,
-                "default_roadway_width": 27,
-            },
-        ),
+        ("stress_segments_higher_order.sql", asdict(PRIMARY_DEFAULTS)),
+        ("stress_segments_higher_order.sql", asdict(SECONDARY_DEFAULTS)),
+        ("stress_segments_higher_order.sql", asdict(TERTIARY_DEFAULTS)),
+        ("stress_segments_lower_order.sql", asdict(residential_defaults)),
+        ("stress_segments_lower_order.sql", asdict(UNCLASSIFIED_DEFAULTS)),
         ("stress_living_street.sql", None),
         ("stress_track.sql", None),
         ("stress_path.sql", None),
@@ -177,8 +167,8 @@ def stress(
         ("stress_motorway-trunk_ints.sql", None),
         ("stress_primary_ints.sql", None),
         ("stress_secondary_ints.sql", None),
-        ("stress_tertiary_ints.sql", TERTIARY_INTS_DEFAULTS),
-        ("stress_lesser_ints.sql", LESSER_INTS_DEFAULTS),
+        ("stress_tertiary_ints.sql", TERTIARY_INT_DEFAULTS),
+        ("stress_lesser_ints.sql", LESSER_INT_DEFAULTS),
         ("stress_link_ints.sql", None),
     )
 
@@ -278,7 +268,7 @@ DESTINATIONS: typing.Final[tuple[Destination, ...]] = (
     Destination("supermarkets", Access(first=0.6, second=0.2)),
 )
 
-# Separate trails beacuse they are scored but have no import script.
+# Separate trails beacuse they are scored but have no destination script.
 # They also have additional access constraints provided in the TrailAccess subclass.
 TRAIL_DESTINATION: typing.Final = Destination(
     "trails", TrailAccess(first=0.7, second=0.2)
@@ -407,8 +397,7 @@ def all_(
     database_url: str,
     sql_script_dir: pathlib.Path,
     output_srid: int,
-    state_default_speed: int | None,
-    city_default_speed: int | None,
+    city_default_speed: int,
     buffer: int = constant.DEFAULT_BUFFER,
     max_trip_distance: int = constant.DEFAULT_MAX_TRIP_DISTANCE,
     *,
@@ -424,7 +413,6 @@ def all_(
         max_trip_distance=max_trip_distance,
         output_srid=output_srid,
         sql_script_dir=sql_script_dir,
-        state_default_speed=state_default_speed,
     )
 
 
@@ -434,11 +422,10 @@ def parts(
     sql_script_dir: pathlib.Path,
     output_srid: int,
     buffer: int = constant.DEFAULT_BUFFER,
-    city_default_speed: int | None,
+    city_default_speed: int,
     compute_parts: list[constant.ComputePart] | None = constant.DEFAULT_COMPUTE_PARTS,
     import_jobs: bool,
     max_trip_distance: int = constant.DEFAULT_MAX_TRIP_DISTANCE,
-    state_default_speed: int | None,
 ) -> None:
     """Cherry pick the parts of the analysis to compute."""
     # Make mypy happy.
@@ -465,7 +452,6 @@ def parts(
         stress(
             engine,
             sql_script_dir,
-            state_default_speed,
             city_default_speed,
         )
 
