@@ -23,15 +23,14 @@ from bna.lib import (
 from bna.lib.database import dbcore
 
 
-
 def execute_sql_file_shim(
     engine: Engine,
     sql_directory: pathlib.Path,
-    sql_file: str,
+    sql_file: str | pathlib.Path,
     bind_params: typing.Mapping[str, typing.Any] | None = None,
 ) -> None:
     """Shim to allow partial func creation of the execute_sql_file function."""
-    logger.debug(f"Execute {sql_file}")
+    logger.debug(f"Execute {sql_directory / sql_file}")
     logger.debug(f"{bind_params=}")
     dbcore.execute_sql_file(engine, sql_directory / sql_file, bind_params)
 
@@ -58,7 +57,7 @@ def features(
     # Create partial function with the engine and directory pre-bound
     # to make calls to execute_sql_file less repetitive and more readable.
     execute_sql: typing.Callable[[str, dict | None], None] = partial(
-        execute_sql_file_shim, engine, sql_script_dir
+        execute_sql_file_shim, engine, sql_script_dir.resolve(strict=True)
     )
 
     # Update field names.
@@ -94,13 +93,11 @@ def features(
         ("rrfb.sql", NB_SIGCTL_SEARCH_DIST),
         ("island.sql", NB_SIGCTL_SEARCH_DIST),
     )
-    for script, bind_params in sql_scripts:
-        dbcore.execute_sql_file(
-            engine, sql_script_dir / "features" / script, bind_params
-        )
+    for sql_script, bind_params in sql_scripts:
+        execute_sql(pathlib.Path("features") / sql_script, bind_params)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class RoadDefaults:
     """Define the Road Class Defaults."""
 
@@ -147,11 +144,11 @@ def stress(
     # Calculating stress.
     logger.info("Calculating stress")
 
-    sql_scripts: tuple[tuple[str, dict[str, typing.Any] | None, str], ...] = (
-        ("stress_motorway-trunk.sql", None, "Motorway/Trunk routes"),
-        ("stress_segments_higher_order.sql", PRIMARY_DEFAULTS, "Primary routes"),
-        ("stress_segments_higher_order.sql", SECONDARY_DEFAULTS, "Secondary routes"),
-        ("stress_segments_higher_order.sql", TERTIARY_DEFAULTS, "Tertiary routes"),
+    sql_scripts: tuple[tuple[str, dict[str, typing.Any] | None], ...] = (
+        ("stress_motorway-trunk.sql", None),
+        ("stress_segments_higher_order.sql", PRIMARY_DEFAULTS),
+        ("stress_segments_higher_order.sql", SECONDARY_DEFAULTS),
+        ("stress_segments_higher_order.sql", TERTIARY_DEFAULTS),
         (
             "stress_segments_lower_order_res.sql",
             {
@@ -162,7 +159,6 @@ def stress(
                 "state_default": state_default_speed,
                 "city_default": city_default_speed,
             },
-            "Residential routes",
         ),
         (
             "stress_segments_lower_order.sql",
@@ -173,24 +169,25 @@ def stress(
                 "default_parking": 1,
                 "default_roadway_width": 27,
             },
-            "Unclassified routes",
         ),
-        ("stress_living_street.sql", None, "Living Streets"),
-        ("stress_track.sql", None, "Cycle Tracks"),
-        ("stress_path.sql", None, "Cycle Paths"),
-        ("stress_one_way_reset.sql", None, "Correcting One-ways"),
-        ("stress_motorway-trunk_ints.sql", None, "Motorway/Trunk intersections"),
-        ("stress_primary_ints.sql", None, "Primary intersections"),
-        ("stress_secondary_ints.sql", None, "Secondary intersections"),
-        ("stress_tertiary_ints.sql", TERTIARY_INTS_DEFAULTS, "Tertiary intersections"),
-        ("stress_lesser_ints.sql", LESSER_INTS_DEFAULTS, "Lesser intersections"),
-        ("stress_link_ints.sql", None, "Other intersections"),
+        ("stress_living_street.sql", None),
+        ("stress_track.sql", None),
+        ("stress_path.sql", None),
+        ("stress_one_way_reset.sql", None),
+        ("stress_motorway-trunk_ints.sql", None),
+        ("stress_primary_ints.sql", None),
+        ("stress_secondary_ints.sql", None),
+        ("stress_tertiary_ints.sql", TERTIARY_INTS_DEFAULTS),
+        ("stress_lesser_ints.sql", LESSER_INTS_DEFAULTS),
+        ("stress_link_ints.sql", None),
     )
 
-    for sql_script, bind_params, description in sql_scripts:
-        logger.info(description)
-        dbcore.execute_sql_file(
-            engine, sql_script_dir / "stress" / sql_script, bind_params
+    for sql_script, bind_params in sql_scripts:
+        execute_sql_file_shim(
+            engine,
+            sql_script_dir.resolve(strict=True) / "stress",
+            sql_script,
+            bind_params,
         )
 
 
@@ -239,7 +236,7 @@ class Access:
 
 @dataclass(frozen=True, kw_only=True)
 class TrailAccess(Access):
-    """Inherited class to add the Path Constraints."""
+    """Subclass to add the Path Constraints."""
 
     # Minimum path length to be considered for recreation access.
     min_path_length: int = 4800
@@ -255,6 +252,7 @@ class Destination:
     name: str
     access: Access
     _: KW_ONLY
+    # Tolerances given in units of `output_srid`.
     tolerance: int | None = None
 
     def __format__(self, format_spec: str) -> str:
@@ -281,7 +279,7 @@ DESTINATIONS: typing.Final[tuple[Destination, ...]] = (
 )
 
 # Separate trails beacuse they are scored but have no import script.
-# They also have additional access constraints provided in a subclass.
+# They also have additional access constraints provided in the TrailAccess subclass.
 TRAIL_DESTINATION: typing.Final = Destination(
     "trails", TrailAccess(first=0.7, second=0.2)
 )
@@ -299,7 +297,9 @@ def connectivity(
     # Create partial function with the engine and directory pre-bound
     # to make calls to execute_sql_file less repetitive and more readable.
     execute_sql: typing.Callable[[str, dict | None], None] = partial(
-        execute_sql_file_shim, engine, sql_script_dir / "connectivity"
+        execute_sql_file_shim,
+        engine,
+        sql_script_dir.resolve(strict=True) / "connectivity",
     )
 
     # Building network.
@@ -363,18 +363,16 @@ def connectivity(
 
     # Destinations.
     logger.info("METRICS: Destinations")
-    sql_destination_script_dir = sql_script_dir / "connectivity" / "destinations"
     for destination in DESTINATIONS:
         bind_params = {"nb_output_srid": output_srid}
         if destination.tolerance is not None:
             bind_params["cluster_tolerance"] = destination.tolerance
-        dbcore.execute_sql_file(
-            engine,
-            sql_destination_script_dir / f"{destination}.sql",
+        execute_sql(
+            pathlib.Path("destinations") / f"{destination}.sql",
             bind_params,
         )
 
-    # Accesses.
+    # Access destinations.
     logger.info("METRICS: Accesses")
     for destination in (*DESTINATIONS, TRAIL_DESTINATION):
         execute_sql(f"access_{destination}.sql", bind_params=asdict(destination.access))
@@ -397,14 +395,12 @@ def measure(
     sql_script_dir: pathlib.Path,
 ) -> None:
     """Compute BNA mileage."""
-    # Prepare the paths.
-    sql_script_dir = sql_script_dir.resolve(strict=True)
-    sql_connectivity_script_dir = sql_script_dir / "features"
-
-    # Calculating mileage.
     logger.info("MILEAGE: Calculating mileage")
-    sql_script = sql_connectivity_script_dir / "calculate_mileage.sql"
-    dbcore.execute_sql_file(engine, sql_script)
+    execute_sql_file_shim(
+        engine,
+        sql_script_dir.resolve(strict=True) / "features",
+        "calculate_mileage.sql",
+    )
 
 
 def all_(
