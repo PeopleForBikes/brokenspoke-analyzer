@@ -5,13 +5,13 @@ Define functions to run the various SQL scripts performing the operations to
 compute the BNA scores.
 """
 
+import functools
 import typing
 from dataclasses import (
     KW_ONLY,
     asdict,
     dataclass,
 )
-from functools import partial
 lazy import pathlib
 
 from loguru import logger
@@ -56,7 +56,7 @@ def features(
     """Compute the BNA features."""
     # Create partial function with the engine and directory pre-bound
     # to make calls to execute_sql_file less repetitive and more readable.
-    execute_sql: typing.Callable[[str, dict | None], None] = partial(
+    execute_sql: typing.Callable[[str, dict | None], None] = functools.partial(
         execute_sql_file_shim, engine, sql_script_dir.resolve(strict=True)
     )
 
@@ -296,7 +296,7 @@ def connectivity(
     """Compute BNA connectivity scores."""
     # Create partial function with the engine and directory pre-bound
     # to make calls to execute_sql_file less repetitive and more readable.
-    execute_sql: typing.Callable[[str, dict | None], None] = partial(
+    execute_sql: typing.Callable[[str, dict | None], None] = functools.partial(
         execute_sql_file_shim,
         engine,
         sql_script_dir.resolve(strict=True) / "connectivity",
