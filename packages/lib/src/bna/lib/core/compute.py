@@ -102,7 +102,7 @@ class FunctionalClassDefaults:
     """Define the functional class defaults."""
 
     functional_class: str
-    _kw_only: KW_ONLY
+    _: KW_ONLY
     default_speed: int
 
 
@@ -270,7 +270,7 @@ DESTINATIONS: typing.Final[tuple[Destination, ...]] = (
 
 # Separate trails beacuse they are scored but have no destination script.
 # They also have additional access constraints provided in the TrailAccess subclass.
-TRAIL_DESTINATION: typing.Final = Destination(
+TRAIL_DESTINATION: typing.Final[Destination] = Destination(
     "trails", TrailAccess(first=0.7, second=0.2)
 )
 

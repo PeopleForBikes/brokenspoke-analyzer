@@ -376,7 +376,9 @@ def retrieve_default_speed_limit(engine: Engine) -> int:
         row = conn.execute(text(query)).first()
 
         if row is None:
-            raise ValueError(f"no value found in the {RESIDENTIAL_SPEED_LIMIT_TABLE} table")
+            raise ValueError(
+                f"no value found in the {RESIDENTIAL_SPEED_LIMIT_TABLE} table"
+            )
 
         state_speed = int(row.state_speed) if row.state_speed is not None else None
         city_speed = int(row.city_speed) if row.city_speed is not None else None
