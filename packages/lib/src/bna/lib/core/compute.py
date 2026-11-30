@@ -159,7 +159,7 @@ def stress(
 
     # Residential.
     logger.info("Residential")
-    sql_script = sql_stress_script_dir / "stress_segments_lower_order_res.sql"
+    sql_script = sql_stress_script_dir / "stress_segments_lower_order.sql"
     bind_params = {
         "class": "residential",
         "default_speed": city_default_speed or state_default_speed
