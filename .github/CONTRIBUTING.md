@@ -142,13 +142,17 @@ using the team's `pfb-claude` profile:
 
 The extra permissions of `just nono-claude-danger` are:
 
-| Permission            | Needed for                                   |
-| :-------------------- | :------------------------------------------- |
-| Docker socket         | `docker compose`, which starts the database  |
-| `www2.census.gov`     | US Census TIGER boundaries and census blocks |
-| `lehd.ces.census.gov` | US Census LODES jobs data                    |
-| `data.worldpop.org`   | WorldPop population data, outside the US     |
-| `s3.amazonaws.com`    | PeopleForBikes public documents (S3 bucket)  |
+| Permission                                 | Needed for                                   |
+| :----------------------------------------- | :------------------------------------------- |
+| Docker socket                              | `docker compose`, which starts the database  |
+| `www2.census.gov`                          | US Census TIGER boundaries and census blocks |
+| `lehd.ces.census.gov`                      | US Census LODES jobs data                    |
+| `data.worldpop.org`                        | WorldPop population data, outside the US     |
+| `s3.amazonaws.com/pfb-public-documents/**` | PeopleForBikes public documents (S3 bucket)  |
+
+S3 is limited to the `pfb-public-documents` bucket: nono intercepts the TLS
+traffic to `s3.amazonaws.com` and rejects any other path, so the agent cannot
+download from, or upload to, any other bucket.
 
 The recipe uses the Docker Desktop socket on macOS, `~/.docker/run/docker.sock`.
 With another setup, give the path of your socket:

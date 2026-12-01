@@ -143,9 +143,9 @@ nono-claude-login:
 nono-claude profile="pfb-claude":
     nono run --allow-cwd --profile {{ profile }} -- claude
 
-# Use nono sandbox for Claude -- skip-permissions, Docker and BNA data sources.
 # Docker access lets the agent escape the sandbox: read the "AI agents in the
 # nono sandbox" section of docs/source/CONTRIBUTING.md before using it.
+# Use nono sandbox for Claude -- skip-permissions, Docker and BNA data sources.
 nono-claude-danger profile="pfb-claude":
     nono run \
     --allow-cwd \
@@ -155,5 +155,5 @@ nono-claude-danger profile="pfb-claude":
     --allow-domain www2.census.gov \
     --allow-domain lehd.ces.census.gov \
     --allow-domain data.worldpop.org \
-    --allow-domain s3.amazonaws.com \
+    --allow-domain "https://s3.amazonaws.com/pfb-public-documents/**" \
     -- claude --dangerously-skip-permissions
