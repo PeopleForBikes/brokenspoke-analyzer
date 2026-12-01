@@ -128,6 +128,55 @@ uv run bna run usa "santa rosa" "new mexico" 3570670
 
 [brokenspoke-analyzer]: https://github.com/PeopleForBikes/brokenspoke-analyzer
 
+### AI agents in the nono sandbox
+
+The `justfile` provides recipes to run Claude Code inside the [nono] sandbox,
+using the team's `pfb-claude` profile:
+
+- `just nono-claude` uses the profile as it is, and Claude asks before running
+  commands.
+- `just nono-claude-danger` skips Claude's permission prompts, and gives the
+  agent what it needs to run a full analysis (`uv run bna run-with compose …`).
+  These extra permissions are added by this project's recipe only. The shared
+  `pfb-claude` profile does not change.
+
+The extra permissions of `just nono-claude-danger` are:
+
+| Permission            | Needed for                                   |
+| :-------------------- | :------------------------------------------- |
+| Docker socket         | `docker compose`, which starts the database  |
+| `www2.census.gov`     | US Census TIGER boundaries and census blocks |
+| `lehd.ces.census.gov` | US Census LODES jobs data                    |
+| `data.worldpop.org`   | WorldPop population data, outside the US     |
+| `s3.amazonaws.com`    | PeopleForBikes public documents (S3 bucket)  |
+
+The recipe uses the Docker Desktop socket on macOS, `~/.docker/run/docker.sock`.
+With another setup, give the path of your socket:
+`just nono_docker_socket=/var/run/docker.sock nono-claude-danger`.
+
+```{warning}
+**Docker access lets the agent escape the sandbox.**
+
+Anything that can talk to the Docker daemon controls it. The agent can start a
+container that mounts any folder Docker Desktop shares with its virtual
+machine (by default the whole of `/Users`), including the folders nono
+protects, such as `~/.ssh`, `~/.aws` or browser profiles, and then read or
+change them. The network traffic of containers does not go through nono's
+proxy either, so the domain allowlist does not apply to it.
+
+Since `nono-claude-danger` also skips Claude's permission prompts, nothing
+asks before the agent runs such a command. Keep the risk low:
+
+- Use `just nono-claude` when the task does not need Docker.
+- Do not point the agent at untrusted content, like issues or pull requests
+  from outside the team, while it has Docker access: instructions hidden in
+  that content could make it misuse Docker.
+- Keep secrets you do not want exposed out of the folders Docker Desktop
+  shares.
+```
+
+[nono]: https://nono.sh
+
 (Development_container)=
 
 ## Development Container

@@ -14,6 +14,11 @@ e2e_test_dir := "integration"
 e2e_cities_csv := e2e_test_dir / "e2e-cities.csv"
 e2e_cities_json := e2e_test_dir / "e2e-cities.json"
 
+# Docker socket that `nono-claude-danger` opens to the sandbox (Docker Desktop on
+# macOS). Override it for other setups:
+# `just nono_docker_socket=/var/run/docker.sock nono-claude-danger`.
+nono_docker_socket := home_directory() / ".docker/run/docker.sock"
+
 # Meta task running ALL the CI tasks at onces.
 ci: lint docs test check-wheels
 
@@ -138,9 +143,17 @@ nono-claude-login:
 nono-claude profile="pfb-claude":
     nono run --allow-cwd --profile {{ profile }} -- claude
 
-# Use nono sandbox for Claude -- no internet, skip-permissions.
+# Use nono sandbox for Claude -- skip-permissions, Docker and BNA data sources.
+# Docker access lets the agent escape the sandbox: read the "AI agents in the
+# nono sandbox" section of docs/source/CONTRIBUTING.md before using it.
 nono-claude-danger profile="pfb-claude":
     nono run \
     --allow-cwd \
     --profile {{ profile }} \
+    --allow-unix-socket "{{ nono_docker_socket }}" \
+    --bypass-protection "{{ nono_docker_socket }}" \
+    --allow-domain www2.census.gov \
+    --allow-domain lehd.ces.census.gov \
+    --allow-domain data.worldpop.org \
+    --allow-domain s3.amazonaws.com \
     -- claude --dangerously-skip-permissions
