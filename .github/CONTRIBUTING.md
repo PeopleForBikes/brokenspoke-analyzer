@@ -128,6 +128,77 @@ uv run bna run usa "santa rosa" "new mexico" 3570670
 
 [brokenspoke-analyzer]: https://github.com/PeopleForBikes/brokenspoke-analyzer
 
+### AI agents in the nono sandbox
+
+The `justfile` provides recipes to run Claude Code inside the [nono] sandbox,
+using the team's `pfb-claude` profile:
+
+- `just nono-claude` uses the profile as it is, and Claude asks before running
+  commands.
+- `just nono-claude-danger` skips Claude's permission prompts, and lets the
+  agent download the data an analysis needs. These extra permissions are added
+  by this project's recipe only. The shared `pfb-claude` profile does not
+  change.
+
+The extra permissions of `just nono-claude-danger` are:
+
+| Permission                                 | Needed for                                   |
+| :----------------------------------------- | :------------------------------------------- |
+| `www2.census.gov`                          | US Census TIGER boundaries and census blocks |
+| `lehd.ces.census.gov`                      | US Census LODES jobs data                    |
+| `data.worldpop.org`                        | WorldPop population data, outside the US     |
+| `s3.amazonaws.com/pfb-public-documents/**` | PeopleForBikes public documents (S3 bucket)  |
+
+S3 is limited to the `pfb-public-documents` bucket: nono intercepts the TLS
+traffic to `s3.amazonaws.com` and rejects any other path, so the agent cannot
+download from, or upload to, any other bucket.
+
+```{important}
+**Agents do not get access to Docker, on purpose.**
+
+Anything that can talk to the Docker daemon controls it: an agent could start
+a container that mounts any folder Docker shares with its virtual machine (with
+Docker Desktop, the whole of `/Users`), including the folders nono protects,
+such as `~/.ssh` or `~/.aws`. The network traffic of containers does not go
+through nono's proxy either. Docker access would void most of the sandbox, so
+do not add the Docker socket to the recipe.
+
+As a consequence, `bna run-with compose` and `bna configure docker` do not work
+inside the sandbox.
+```
+
+To let an agent run analyses, start the database yourself, outside the sandbox,
+before starting the agent. `just compose-up` returns once the database is
+healthy:
+
+```bash
+just compose-up
+just nono-claude-danger
+```
+
+The agent then works with the database through `localhost:5432`, which the
+`pfb-claude` profile opens:
+
+```bash
+export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres
+uv run bna configure custom 4 4096 postgres
+uv run bna run "united states" "santa rosa" "new mexico" 3570670
+```
+
+`bna run` also exports the results. Before the next analysis, the agent must
+clean the database, otherwise the next run fails:
+
+```bash
+uv run bna configure reset
+```
+
+If the database itself needs a fresh start, recreate it outside the sandbox with
+`just compose`, which runs `just compose-down` then `just compose-up`. The agent
+must then run `bna configure custom` again. When you are done, stop the
+database, outside the sandbox, with `just compose-down`.
+
+[nono]: https://nono.sh
+
 (Development_container)=
 
 ## Development Container

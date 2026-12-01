@@ -104,15 +104,18 @@ docker-prepare-all *args:
       --no-cache \
       "$@"
 
-# Spin up Docker Compose.
-compose-up:
-    docker compose up -d
+# Meta task tearing down compose and spinning it back up.
+compose: compose-down compose-up
 
 # Tear down Docker Compose.
 compose-down:
     docker compose down
     docker compose rm -sfv
     docker volume rm -f brokenspoke-analyzer_postgres
+
+# Spin up Docker Compose.
+compose-up:
+    docker compose up -d --wait
 
 # Setup the project
 setup:
@@ -138,9 +141,15 @@ nono-claude-login:
 nono-claude profile="pfb-claude":
     nono run --allow-cwd --profile {{ profile }} -- claude
 
-# Use nono sandbox for Claude -- no internet, skip-permissions.
+# No Docker on purpose: start the database with `just compose-up` beforehand. See
+# the "AI agents in the nono sandbox" section of docs/source/CONTRIBUTING.md.
+# Use nono sandbox for Claude -- skip-permissions and BNA data sources.
 nono-claude-danger profile="pfb-claude":
     nono run \
     --allow-cwd \
     --profile {{ profile }} \
+    --allow-domain www2.census.gov \
+    --allow-domain lehd.ces.census.gov \
+    --allow-domain data.worldpop.org \
+    --allow-domain "https://s3.amazonaws.com/pfb-public-documents/**" \
     -- claude --dangerously-skip-permissions
