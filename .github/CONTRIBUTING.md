@@ -135,16 +135,15 @@ using the team's `pfb-claude` profile:
 
 - `just nono-claude` uses the profile as it is, and Claude asks before running
   commands.
-- `just nono-claude-danger` skips Claude's permission prompts, and gives the
-  agent what it needs to run a full analysis (`uv run bna run-with compose …`).
-  These extra permissions are added by this project's recipe only. The shared
-  `pfb-claude` profile does not change.
+- `just nono-claude-danger` skips Claude's permission prompts, and lets the
+  agent download the data an analysis needs. These extra permissions are added
+  by this project's recipe only. The shared `pfb-claude` profile does not
+  change.
 
 The extra permissions of `just nono-claude-danger` are:
 
 | Permission                                 | Needed for                                   |
 | :----------------------------------------- | :------------------------------------------- |
-| Docker socket                              | `docker compose`, which starts the database  |
 | `www2.census.gov`                          | US Census TIGER boundaries and census blocks |
 | `lehd.ces.census.gov`                      | US Census LODES jobs data                    |
 | `data.worldpop.org`                        | WorldPop population data, outside the US     |
@@ -154,30 +153,46 @@ S3 is limited to the `pfb-public-documents` bucket: nono intercepts the TLS
 traffic to `s3.amazonaws.com` and rejects any other path, so the agent cannot
 download from, or upload to, any other bucket.
 
-The recipe uses the Docker Desktop socket on macOS, `~/.docker/run/docker.sock`.
-With another setup, give the path of your socket:
-`just nono_docker_socket=/var/run/docker.sock nono-claude-danger`.
+```{important}
+**Agents do not get access to Docker, on purpose.**
 
-```{warning}
-**Docker access lets the agent escape the sandbox.**
+Anything that can talk to the Docker daemon controls it: an agent could start
+a container that mounts any folder Docker shares with its virtual machine (with
+Docker Desktop, the whole of `/Users`), including the folders nono protects,
+such as `~/.ssh` or `~/.aws`. The network traffic of containers does not go
+through nono's proxy either. Docker access would void most of the sandbox, so
+do not add the Docker socket to the recipe.
 
-Anything that can talk to the Docker daemon controls it. The agent can start a
-container that mounts any folder Docker Desktop shares with its virtual
-machine (by default the whole of `/Users`), including the folders nono
-protects, such as `~/.ssh`, `~/.aws` or browser profiles, and then read or
-change them. The network traffic of containers does not go through nono's
-proxy either, so the domain allowlist does not apply to it.
-
-Since `nono-claude-danger` also skips Claude's permission prompts, nothing
-asks before the agent runs such a command. Keep the risk low:
-
-- Use `just nono-claude` when the task does not need Docker.
-- Do not point the agent at untrusted content, like issues or pull requests
-  from outside the team, while it has Docker access: instructions hidden in
-  that content could make it misuse Docker.
-- Keep secrets you do not want exposed out of the folders Docker Desktop
-  shares.
+As a consequence, `bna run-with compose` and `bna configure docker` do not work
+inside the sandbox.
 ```
+
+To let an agent run analyses, start the database yourself, outside the sandbox,
+before starting the agent:
+
+```bash
+just compose-up
+just nono-claude-danger
+```
+
+The agent then works with the database through `localhost:5432`, which the
+`pfb-claude` profile opens:
+
+```bash
+export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres
+uv run bna configure custom 4 4096 postgres
+uv run bna run "united states" "santa rosa" "new mexico" 3570670
+```
+
+`bna run` also exports the results. Before the next analysis, the agent must
+clean the database, otherwise the next run fails:
+
+```bash
+uv run bna configure reset
+```
+
+When you are done, stop the database, outside the sandbox, with
+`just compose-down`.
 
 [nono]: https://nono.sh
 
