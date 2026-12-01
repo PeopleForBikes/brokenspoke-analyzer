@@ -43,6 +43,7 @@ from bna.lib import (
 )
 from bna.lib.core import (
     datasource,
+    downloader,
     exporter,
 )
 
@@ -80,7 +81,7 @@ async def _run_downloads(
     """Run the download pipeline using the provided BNADataStore."""
     console = rich.get_console()
 
-    async with aiohttp.ClientSession() as session:
+    async with downloader.create_session() as session:
         console.log("Downloading state speed limits")
         await bna_store.download_state_speed_limits(session, cache_only=cache_only)
         console.log("Downloading city speed limits")
