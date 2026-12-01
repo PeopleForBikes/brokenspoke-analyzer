@@ -168,7 +168,8 @@ inside the sandbox.
 ```
 
 To let an agent run analyses, start the database yourself, outside the sandbox,
-before starting the agent:
+before starting the agent. `just compose-up` returns once the database is
+healthy:
 
 ```bash
 just compose-up
@@ -191,8 +192,10 @@ clean the database, otherwise the next run fails:
 uv run bna configure reset
 ```
 
-When you are done, stop the database, outside the sandbox, with
-`just compose-down`.
+If the database itself needs a fresh start, recreate it outside the sandbox with
+`just compose`, which runs `just compose-down` then `just compose-up`. The agent
+must then run `bna configure custom` again. When you are done, stop the
+database, outside the sandbox, with `just compose-down`.
 
 [nono]: https://nono.sh
 

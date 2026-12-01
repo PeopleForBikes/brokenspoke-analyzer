@@ -104,15 +104,18 @@ docker-prepare-all *args:
       --no-cache \
       "$@"
 
-# Spin up Docker Compose.
-compose-up:
-    docker compose up -d
+# Meta task tearing down compose and spinning it back up.
+compose: compose-down compose-up
 
 # Tear down Docker Compose.
 compose-down:
     docker compose down
     docker compose rm -sfv
     docker volume rm -f brokenspoke-analyzer_postgres
+
+# Spin up Docker Compose.
+compose-up:
+    docker compose up -d --wait
 
 # Setup the project
 setup:
