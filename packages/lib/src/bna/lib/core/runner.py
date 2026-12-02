@@ -5,7 +5,7 @@ import multiprocessing
 import subprocess
 import typing
 import urllib.parse
-from importlib import resources
+lazy from importlib import resources
 lazy import pathlib
 
 from loguru import logger
