@@ -5,8 +5,8 @@ import multiprocessing
 import subprocess
 import typing
 import urllib.parse
-lazy from importlib import resources
 lazy import pathlib
+lazy from importlib import resources
 
 from loguru import logger
 
@@ -175,7 +175,9 @@ def run_pgsql2shp(database_url: str, filename: pathlib.Path, table: str) -> None
     # Parse the database connection string.
     urlparts = urllib.parse.urlparse(database_url)
 
-    with resources.path("bna.lib.scripts", f"{table}_field_map.txt") as field_map_file:
+    with resources.path(
+        "bna.lib.scripts", f"{table}_field_map.txt"
+    ) as field_map_filepath:
         pgsql2shp_cmd = [
             "pgsql2shp",
             "-u",
@@ -187,7 +189,7 @@ def run_pgsql2shp(database_url: str, filename: pathlib.Path, table: str) -> None
             "-p",
             str(urlparts.port),
             "-m",
-            str(field_map_file),
+            str(field_map_filepath.resolve(strict=True)),
             "-f",
             str(filename),
             str(urlparts.path[1:]),
