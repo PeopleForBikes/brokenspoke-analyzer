@@ -12,7 +12,7 @@ lazy from sqlalchemy.engine import Engine
 from bna.lib.core import (
     runner,
 )
-
+lazy from loguru import logger
 
 def execute_query(engine: Engine, query: str) -> None:
     """Execute a query and commit it."""
@@ -26,6 +26,8 @@ def execute_sql_file(
     bind_params: typing.Mapping[str, typing.Any] | None = None,
 ) -> None:
     """Execute a SQL file with substitutions, if provided."""
+    logger.debug(f"Execute {sqlfile}")
+    logger.debug(f"{bind_params=}")
     statements = sqlfile.read_text()
     if bind_params is not None:
         binding_names = sorted(bind_params.keys(), key=len, reverse=True)
