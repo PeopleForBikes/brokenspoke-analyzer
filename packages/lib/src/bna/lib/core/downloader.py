@@ -19,18 +19,28 @@ def create_session() -> aiohttp.ClientSession:
 
     Use it as an asynchronous context manager, which closes it on exit.
 
+    The session trusts the environment, like ``requests`` does by default: it
+    goes through the proxies set in ``HTTP_PROXY``, ``HTTPS_PROXY`` and
+    ``NO_PROXY`` (or the system proxy settings on macOS), which is how
+    filtering sandboxes and corporate networks route traffic. As a side
+    effect, it also sends the credentials that ``~/.netrc`` (or ``$NETRC``)
+    holds for a host, including its ``default`` entry, to that host.
+
+    Every HTTP session of the analyzer must come from this function, so they
+    all behave the same.
+
     Returns:
         A new HTTP client session.
 
     Examples:
         >>> import asyncio
-        >>> async def is_open() -> bool:
+        >>> async def is_open_and_trusts_env() -> bool:
         ...     async with create_session() as session:
-        ...         return not session.closed
-        >>> asyncio.run(is_open())
+        ...         return not session.closed and session.trust_env
+        >>> asyncio.run(is_open_and_trusts_env())
         True
     """
-    return aiohttp.ClientSession()
+    return aiohttp.ClientSession(trust_env=True)
 
 
 async def fetch_text(

@@ -22,8 +22,9 @@ scripts to compute connectivity and stress metrics, then exports the results.
     collected and run.
 - `just docs` — build Sphinx docs; `just docs-autobuild` for live reload
 - `just docker-build` — build the local Docker image
-- `just compose-up` / `just compose-down` — start/stop the PostGIS database via
-  Docker Compose
+- `just compose-up` / `just compose-down` — start (waiting until it is healthy)
+  / stop the PostGIS database via Docker Compose; `just compose` recreates it
+  from scratch
 - `just test-e2e-prepare` — regenerate `integration/e2e-cities-*.csv` splits and
   `integration/README.md` from `integration/e2e-cities.csv`
 - `just check-wheels` — build every member's wheel and check its contents

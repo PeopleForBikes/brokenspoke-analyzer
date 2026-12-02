@@ -5,7 +5,6 @@ import subprocess
 from enum import Enum
 from importlib import resources
 
-import aiohttp
 from loguru import logger
 from sqlalchemy import text
 lazy from sqlalchemy.engine import Engine
@@ -268,7 +267,7 @@ async def import_jobs(
 
     # Autodetect latest LODES year if not specified.
     if not lodes_year:
-        async with aiohttp.ClientSession() as session:
+        async with downloader.create_session() as session:
             lodes_year = await downloader.autodetect_latest_lodes_year(
                 session,
                 state_abbrev,
