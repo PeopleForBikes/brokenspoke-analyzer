@@ -162,7 +162,7 @@ def stress(
     sql_script = sql_stress_script_dir / "stress_segments_lower_order.sql"
     bind_params = {
         "class": "residential",
-        "default_speed": city_default_speed or state_default_speed
+        "default_speed": city_default_speed or state_default_speed,
     }
     execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
 
