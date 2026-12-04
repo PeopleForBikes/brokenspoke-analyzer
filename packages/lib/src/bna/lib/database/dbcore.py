@@ -7,12 +7,13 @@ from sqlalchemy import (
     create_engine,
     text,
 )
+lazy from loguru import logger
 lazy from sqlalchemy.engine import Engine
 
 from bna.lib.core import (
     runner,
 )
-lazy from loguru import logger
+
 
 def execute_query(engine: Engine, query: str) -> None:
     """Execute a query and commit it."""
