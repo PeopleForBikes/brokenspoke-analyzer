@@ -24,24 +24,6 @@ NB_PBL_MAX_GAP_M = 400
 NB_PBL_MAX_GAP_DIST_M = 40
 
 
-def execute_sqlfile_with_substitutions(
-    engine: Engine,
-    sqlfile: pathlib.Path,
-    bind_params: typing.Mapping[str, typing.Any] | None = None,
-) -> None:
-    """Execute SQL statements with substitutions."""
-    logger.debug(f"Execute {sqlfile}")
-    logger.debug(f"{bind_params=}")
-    statements = sqlfile.read_text()
-    if bind_params:
-        binding_names = sorted(bind_params.keys(), key=len, reverse=True)
-        for binding_name in binding_names:
-            param = bind_params[binding_name]
-            substitute = param if param is not None else "NULL"
-            statements = statements.replace(f":{binding_name}", f"{substitute}")
-    dbcore.execute_query(engine, statements)
-
-
 def features(
     engine: Engine,
     sql_script_dir: pathlib.Path,
@@ -56,13 +38,13 @@ def features(
     logger.info("Update field names")
     sql_script = sql_script_dir / "prepare_tables.sql"
     bind_params = {"nb_output_srid": output_srid}
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Clip.
     logger.info("Clip OSM source data to boundary + buffer")
     sql_script = sql_script_dir / "clip_osm.sql"
     bind_params = {"nb_boundary_buffer": boundary_buffer}
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Remove paths that prohibit bicycles.
     logger.info("Removing paths that prohibit bicycles")
@@ -79,7 +61,7 @@ def features(
         dbcore.execute_sql_file(engine, sql_script)
     sql_script = sql_feature_script_dir / "paths.sql"
     bind_params = {"nb_output_srid": output_srid}
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
     sql_scripts = ["speed_limit.sql", "lanes.sql", "park.sql"]
     for script in sql_scripts:
         sql_script = sql_feature_script_dir / script
@@ -91,7 +73,7 @@ def features(
         "pbl_max_gap_m": NB_PBL_MAX_GAP_M,
         "pbl_max_gap_dist_m": NB_PBL_MAX_GAP_DIST_M,
     }
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
     sql_scripts = ["class_adjustments.sql", "legs.sql"]
     for script in sql_scripts:
         sql_script = sql_feature_script_dir / script
@@ -100,7 +82,7 @@ def features(
     bind_params = {"sigctl_search_dist": NB_SIGCTL_SEARCH_DIST}
     for script in sql_scripts:
         sql_script = sql_feature_script_dir / script
-        execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+        dbcore.execute_sql_file(engine, sql_script, bind_params)
 
 
 def stress(
@@ -129,7 +111,7 @@ def stress(
         "default_parking_width": 8,
         "default_facility_width": 5,
     }
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Secondary.
     logger.info("Secondary")
@@ -142,7 +124,7 @@ def stress(
         "default_parking_width": 8,
         "default_facility_width": 5,
     }
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Tertiary.
     logger.info("Tertiary")
@@ -155,7 +137,7 @@ def stress(
         "default_parking_width": 8,
         "default_facility_width": 5,
     }
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Residential.
     logger.info("Residential")
@@ -168,7 +150,7 @@ def stress(
         "state_default": state_default_speed,
         "city_default": city_default_speed,
     }
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Unclassified.
     logger.info("Unclassified")
@@ -180,7 +162,7 @@ def stress(
         "default_parking": 1,
         "default_roadway_width": 27,
     }
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
     sql_scripts = [
         "stress_living_street.sql",
         "stress_track.sql",
@@ -203,7 +185,7 @@ def stress(
         "primary_lanes": 2,
         "secondary_lanes": 2,
     }
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
     sql_script = sql_stress_script_dir / "stress_lesser_ints.sql"
     bind_params = {
         "primary_speed": 40,
@@ -213,7 +195,7 @@ def stress(
         "secondary_lanes": 2,
         "tertiary_lanes": 1,
     }
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
     sql_script = sql_stress_script_dir / "stress_link_ints.sql"
     dbcore.execute_sql_file(engine, sql_script)
 
@@ -306,7 +288,7 @@ def connectivity(  # noqa: PLR0915
     logger.info("BUILDING: Building network")
     sql_script = sql_connectivity_script_dir / "build_network.sql"
     bind_params = {"nb_output_srid": output_srid}
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     sql_script = sql_connectivity_script_dir / "census_blocks.sql"
     bind_params = {
@@ -314,7 +296,7 @@ def connectivity(  # noqa: PLR0915
         "block_road_min_length": block_road.min_length,
         "nb_output_srid": output_srid,
     }
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Build the temporary block verts for reachable roads calc
     logger.info("CONNECTIVITY: Block verts")
@@ -344,7 +326,7 @@ def connectivity(  # noqa: PLR0915
                 "thread_no": i,
                 "nb_max_trip_distance": max_trip_distance,
             }
-            execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+            dbcore.execute_sql_file(engine, sql_script, bind_params)
 
         # Cleanup.
         logger.info(f"Reachable roads {stress_level} stress: cleanup")
@@ -366,7 +348,7 @@ def connectivity(  # noqa: PLR0915
         "nb_max_trip_distance": max_trip_distance,
         "nb_output_srid": output_srid,
     }
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Access population
     logger.info("METRICS: Access: population")
@@ -380,7 +362,7 @@ def connectivity(  # noqa: PLR0915
         "step3": 0.5,
         "score3": 0.8,
     }
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Import jobs.
     if import_jobs:
@@ -398,7 +380,7 @@ def connectivity(  # noqa: PLR0915
             "step3": 0.5,
             "score3": 0.8,
         }
-        execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+        dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Destinations.
     logger.info("METRICS: Destinations")
@@ -421,12 +403,12 @@ def connectivity(  # noqa: PLR0915
             "cluster_tolerance": destination[0],
             "nb_output_srid": output_srid,
         }
-        execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+        dbcore.execute_sql_file(engine, sql_script, bind_params)
     destinations = ["schools", "social_services", "supermarkets"]
     for destination in destinations:
         sql_script = sql_destination_script_dir / f"{destination}.sql"
         bind_params = {"nb_output_srid": output_srid}
-        execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+        dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Accesses.
     logger.info("METRICS: Accesses")
@@ -453,7 +435,7 @@ def connectivity(  # noqa: PLR0915
             "third": access.third,
             "max_score": access.max_score,
         }
-        execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+        dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Access_trails.
     sql_script = sql_connectivity_script_dir / "access_trails.sql"
@@ -465,7 +447,7 @@ def connectivity(  # noqa: PLR0915
         "min_path_length": path_constraint.min_length,
         "min_bbox_length": path_constraint.min_bbox,
     }
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Access_overall.
     sql_script = sql_connectivity_script_dir / "access_overall.sql"
@@ -478,7 +460,7 @@ def connectivity(  # noqa: PLR0915
         "recreation": score.recreation,
         "transit": score.transit,
     }
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Prepare score inputs.
     sql_script = sql_connectivity_script_dir / "score_inputs.sql"
@@ -495,7 +477,7 @@ def connectivity(  # noqa: PLR0915
         "recreation": score.recreation,
         "transit": score.transit,
     }
-    execute_sqlfile_with_substitutions(engine, sql_script, bind_params)
+    dbcore.execute_sql_file(engine, sql_script, bind_params)
 
     # Block-level category scores.
     sql_script = sql_connectivity_script_dir / "category_scores.sql"
@@ -514,7 +496,7 @@ def measure(
     # Calculating mileage.
     logger.info("MILEAGE: Calculating mileage")
     sql_script = sql_connectivity_script_dir / "calculate_mileage.sql"
-    execute_sqlfile_with_substitutions(engine, sql_script)
+    dbcore.execute_sql_file(engine, sql_script)
 
 
 def all_(
