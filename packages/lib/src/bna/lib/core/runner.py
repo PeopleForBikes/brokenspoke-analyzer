@@ -6,6 +6,7 @@ import subprocess
 import typing
 import urllib.parse
 lazy import pathlib
+lazy from importlib import resources
 
 from loguru import logger
 
@@ -174,22 +175,27 @@ def run_pgsql2shp(database_url: str, filename: pathlib.Path, table: str) -> None
     # Parse the database connection string.
     urlparts = urllib.parse.urlparse(database_url)
 
-    pgsql2shp_cmd = [
-        "pgsql2shp",
-        "-u",
-        str(urlparts.username),
-        "-P",
-        str(urlparts.password),
-        "-h",
-        str(urlparts.hostname),
-        "-p",
-        str(urlparts.port),
-        "-f",
-        str(filename),
-        str(urlparts.path[1:]),
-        table,
-    ]
-    run(pgsql2shp_cmd)
+    with resources.path(
+        "bna.lib.scripts", f"{table}_field_map.txt"
+    ) as field_map_filepath:
+        pgsql2shp_cmd = [
+            "pgsql2shp",
+            "-u",
+            str(urlparts.username),
+            "-P",
+            str(urlparts.password),
+            "-h",
+            str(urlparts.hostname),
+            "-p",
+            str(urlparts.port),
+            "-m",
+            str(field_map_filepath.resolve(strict=True)),
+            "-f",
+            str(filename),
+            str(urlparts.path[1:]),
+            table,
+        ]
+        run(pgsql2shp_cmd)
 
 
 def run_ogr2ogr_geojson_export(
