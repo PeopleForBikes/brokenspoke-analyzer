@@ -22,7 +22,8 @@ runs. It runs inside the agent sandbox against a database started by a person.
 **In scope**:
 
 - Semantic comparison of two export folders (CSV and GeoJSON), with
-  normalisation rules kept in code, and a Markdown and a JSON report.
+  normalisation rules kept in code, and a Markdown and a JSON report; the
+  Markdown is rendered for the terminal when standard output is one.
 - Running a baseline ref and a candidate ref, in isolated, reusable `git`
   worktrees, over a CSV of cities, on shared inputs, against `DATABASE_URL`.
 - Optional timing, with hyperfine when it is installed and a built-in timer
@@ -142,9 +143,15 @@ judge whether the change is the intended one.
    that the scores are unchanged.
 5. WHEN every compared file is `SAME`, the system SHALL state plainly that the
    candidate changed no result in the compared files.
-6. The system SHALL write the report as Markdown on standard output.
+6. The system SHALL write the report on standard output: WHEN standard output is
+   a terminal, rendered for the terminal (headings, tables and colours drawn
+   from the Markdown); otherwise, as Markdown.
 7. The system SHALL also write the same content as a JSON file, at a path given
    with `--json <path>` for `compare`, and in the run's folder for `run`.
+8. WHERE `--format markdown` is given, the system SHALL write the report as
+   Markdown even on a terminal; WHERE `--format rich` is given, it SHALL render
+   it for the terminal even when standard output is not one. Any file the system
+   writes (`report.md` in the run's folder) SHALL stay Markdown.
 
 ### Requirement 4: Exit codes
 

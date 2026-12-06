@@ -22,8 +22,8 @@ practical. No function name starts with `_`. The quality command is `just ci`.
 
 ## Tasks
 
-- [ ] 1. Create the `bna-bench` workspace member
-  - [ ] 1.1 Add the member's packaging
+- [x] 1. Create the `bna-bench` workspace member
+  - [x] 1.1 Add the member's packaging
     - Create `packages/bench/pyproject.toml`, modelled on
       `packages/batch/pyproject.toml`: `name = "bna-bench"`, dynamic version
       from `../../VERSION`, `requires-python = "~=3.15.0"`, dependencies
@@ -34,7 +34,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
       coverage and pytest sections.
     - Create `packages/bench/src/bna/bench/__init__.py` (module docstring only).
     - _Requirements: 11.1, 11.2_
-  - [ ] 1.2 Wire the member into the workspace
+  - [x] 1.2 Wire the member into the workspace
     - Root `pyproject.toml`: add `packages/bench` to
       `[tool.uv.workspace] members`, `bna-bench = { workspace = true }` to
       `[tool.uv.sources]`, `"bna-bench"` to `[dependency-groups] dev`,
@@ -44,7 +44,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
       `test_dirs`, and `--cov=bna.bench` to the `test` recipe.
     - Run `uv lock` (never edit `uv.lock` by hand).
     - _Requirements: 11.1, 11.2, 11.4_
-  - [ ] 1.3 Add the command line skeleton with `--version`
+  - [x] 1.3 Add the command line skeleton with `--version`
     - Create `packages/bench/src/bna/bench/main.py`: a
       `typer.Typer(no_args_is_help=True)` app whose callback carries `--version`
       with `callback=common.version_callback("bna-bench")` and `is_eager=True`,
@@ -55,19 +55,19 @@ practical. No function name starts with `_`. The quality command is `just ci`.
       read the distribution metadata (see
       `specs/learnings/runtime-errors/option-callback-runs-on-every-command.md`).
     - _Requirements: 11.3_
-  - [ ] 1.4 Document the member in `CLAUDE.md`
+  - [x] 1.4 Document the member in `CLAUDE.md`
     - Add `packages/bench/` (`bna-bench`) to the Architecture list, next to
       `packages/batch/`, with its commands and the fact that it needs `git`,
       `uv` and a database started by a person, hyperfine being optional. Run
       `npx prettier --write --prose-wrap always CLAUDE.md`.
     - _Requirements: 11.1_
 
-- [ ] 2. Checkpoint: the empty member passes the quality checks
+- [x] 2. Checkpoint: the empty member passes the quality checks
   - Run `just ci`: lint, docs, tests and `just check-wheels` pass, and the
     `bna-bench` wheel contains exactly `bna/bench/` and no `bna/__init__.py`.
   - Run `uv run bna-bench --version`.
 
-- [ ] 3. Write the normalisation rules
+- [x] 3. Write the normalisation rules
   - Create `packages/bench/src/bna/bench/rules.py`: `DEFAULT_TOLERANCE`,
     `IGNORED_COLUMNS` (`tdg_id`), `NOT_COMPARED_SUFFIXES` (Shapefile parts), the
     frozen dataclass `FileRule(key, set_columns)` and `FILE_RULES` with the keys
@@ -79,8 +79,8 @@ practical. No function name starts with `_`. The quality command is `just ci`.
     as its key.
   - _Requirements: 2.1, 2.3, 2.4, 2.5_
 
-- [ ] 4. Build the comparator
-  - [ ] 4.1 Load and normalise exported files
+- [x] 4. Build the comparator
+  - [x] 4.1 Load and normalise exported files
     - Create `packages/bench/src/bna/bench/compare.py` with `load_rows` (CSV
       through `csv.DictReader`; GeoJSON features as `properties` plus
       `__geometry__`; raises `ParseError` naming the file), `normalise` and
@@ -91,7 +91,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
       geometries compared by value, tolerance edges (equal within, different
       beyond, any difference with tolerance 0), unparsable CSV and GeoJSON.
     - _Requirements: 1.6, 2.3, 2.5, 2.7_
-  - [ ] 4.2 Compare one file
+  - [x] 4.2 Compare one file
     - Add `compare_file`: match rows by the rule's key, or as multisets when
       there is no rule or a key column is missing; columns as the union of both
       sides minus `IGNORED_COLUMNS`, reporting columns found on one side only;
@@ -101,7 +101,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
       changed `tdg_id` only (all Correctness Properties 1–5), rows only on one
       side, a column added, a file without a rule.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.8, 3.1, 3.2, 3.3_
-  - [ ] 4.3 Compare two folders and the scores
+  - [x] 4.3 Compare two folders and the scores
     - Add `compare_folders` (every `.csv` and `.geojson` in either folder;
       `MISSING` naming the folder that has the file; `ERROR` for a file that
       cannot be parsed, the others still compared; Shapefile parts of both
@@ -113,7 +113,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
       scores unchanged and changed. No test uses git, a database or the network.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.6, 3.4_
 
-- [ ] 5. Build the report model and its rendering
+- [x] 5. Build the report model and its rendering
   - Create `packages/bench/src/bna/bench/report.py`: the frozen dataclasses of
     the design's Data Models (`Verdict`, `CellExample`, `FileComparison`,
     `ScoreChange`, `FolderComparison`, `CompareReport`, `Timing`, `OrderTiming`,
@@ -133,7 +133,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 4.1, 4.2, 4.3, 5.6, 7.7,
     8.3, 9.6, 9.7, 9.10, 10.5_
 
-- [ ] 6. Add the `compare` command
+- [x] 6. Add the `compare` command
   - In `packages/bench/src/bna/bench/main.py`, add
     `compare BASELINE_DIR CANDIDATE_DIR [--tolerance FLOAT] [--json PATH]`:
     error naming a folder that is missing or not a directory (exit 2); Markdown
@@ -144,7 +144,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
     code.
   - _Requirements: 1.1, 1.4, 1.5, 2.6, 3.6, 3.7, 4.1, 4.2, 4.3_
 
-- [ ] 7. Checkpoint: `bna-bench compare` works on real exports
+- [x] 7. Checkpoint: `bna-bench compare` works on real exports
   - Run `just ci`.
   - Run `uv run bna-bench compare` on two export folders of the same commit from
     `results/` (or from a `bna run` of Santa Rosa, NM): every file `SAME`,
@@ -152,8 +152,8 @@ practical. No function name starts with `_`. The quality command is `just ci`.
     the spike's §5.5 changes (`ft_seg_stress`, `low_stress`, overall score) are
     reported, exit 1.
 
-- [ ] 8. Add the subprocess helper, cities and work directory
-  - [ ] 8.1 Subprocess helper
+- [x] 8. Add the subprocess helper, cities and work directory
+  - [x] 8.1 Subprocess helper
     - Create `packages/bench/src/bna/bench/process.py`: `run` (argument list, or
       a string run through the shell; working directory; environment; output
       appended to a log file whose first line is the command; returns the exit
@@ -161,7 +161,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
     - Create `packages/bench/tests/test_process.py`: exit codes, log content,
       environment passed, `capture` raising.
     - _Requirements: 8.5, 10.3_
-  - [ ] 8.2 Cities
+  - [x] 8.2 Cities
     - Create `packages/bench/src/bna/bench/cities.py`: the frozen dataclass
       `City` with its `slug` (`bna.lib.core.analysis.osmnx_query`), and
       `read_cities` (required columns `country`, `region`, `city`, `fips_code`;
@@ -172,7 +172,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
       accents and apostrophes; a missing file; a missing column; a single city
       built from command line values.
     - _Requirements: 7.1, 7.2, 7.6_
-  - [ ] 8.3 Work directory and run folders
+  - [x] 8.3 Work directory and run folders
     - Create `packages/bench/src/bna/bench/workdir.py`: `default_work_dir`
       (`platformdirs.user_cache_path("bna-bench")`), `check_outside` (raises
       `WorkDirError` when the work directory is the repository root or below it,
@@ -183,7 +183,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
       outside, run folder name.
     - _Requirements: 6.5, 6.6, 8.5_
 
-- [ ] 9. Resolve refs and manage the trees
+- [x] 9. Resolve refs and manage the trees
   - Create `packages/bench/src/bna/bench/trees.py`: `Commit`, `repo_root`,
     `resolve` (`git rev-parse --verify --quiet <ref>^{commit}`, no fetch),
     `check_ancestor` (`git merge-base --is-ancestor`; the error says to rebase
@@ -201,7 +201,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
     (Correctness Property 7).
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 6.1, 6.2, 6.3, 6.4, 6.7_
 
-- [ ] 10. Connect to, configure and inspect the database
+- [x] 10. Connect to, configure and inspect the database
   - Create `packages/bench/src/bna/bench/database.py`: `check_reachable`
     (`SELECT 1` through `dbcore.create_psycopg_engine`; the error suggests
     `just compose-up`), `configure` (`dbcore.configure_db` with the cores, the
@@ -218,7 +218,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
     unreachable database; a snapshot query that fails. The engine is mocked.
   - _Requirements: 10.1, 10.2, 10.4, 10.5, 10.6_
 
-- [ ] 11. Run the analysis in a tree
+- [x] 11. Run the analysis in a tree
   - Create `packages/bench/src/bna/bench/pipeline.py`: `AnalysisOptions`
     (`lodes_year`, `worldpop_year`, `with_parts`), the command builders
     (`reset_command`, `import_command`, `compute_command`, `export_command`),
@@ -234,7 +234,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
     code; both trees given the same `data/` folder (Correctness Property 8).
   - _Requirements: 7.3, 7.4, 8.1, 10.1_
 
-- [ ] 12. Time the runs
+- [x] 12. Time the runs
   - Create `packages/bench/src/bna/bench/timing.py`: the `Timer` protocol,
     `HyperfineTimer`
     (`--warmup 1 --runs <n> --prepare <prep> --export-json <file>`, `-N` for a
@@ -249,16 +249,18 @@ practical. No function name starts with `_`. The quality command is `just ci`.
     `configure reset` as the preparation; relative difference per order). Shell
     strings are built with `shlex.quote`.
   - Create `packages/bench/tests/test_timing.py`: `summarise`; parsing a trimmed
-    hyperfine 2.0 JSON fixture in `packages/bench/tests/data/`; `select_timer`
-    with and without hyperfine (warning once); with `process.run` mocked, both
-    timers make the same sequence of preparations, warm-ups and timed runs, in
-    both orders (Correctness Property 11); the full-pipeline commands; a failing
-    timed run.
+    hyperfine 2.0 JSON fixture in `packages/bench/tests/fixtures/`;
+    `select_timer` with and without hyperfine (warning once); with `process.run`
+    mocked, both timers make the same sequence of preparations, warm-ups and
+    timed runs, in both orders (Correctness Property 11); the full-pipeline
+    commands; a failing timed run.
   - _Requirements: 9.2, 9.3, 9.4, 9.5, 9.6, 9.8, 9.9, 9.10_
 
-- [ ] 13. Add the `run` and `clean` commands
-  - [ ] 13.1 `run`
-    - In `packages/bench/src/bna/bench/main.py`, add
+- [x] 13. Add the `run` and `clean` commands
+  - [x] 13.1 `run`
+    - Create `packages/bench/src/bna/bench/runner.py` (`Request`, `Plan`,
+      `preflight`, `execute`, `run_city`) for the sequence below, and in
+      `packages/bench/src/bna/bench/main.py`, add
       `run CANDIDATE [COUNTRY CITY [REGION] [FIPS_CODE]]` with `--baseline`
       (default `main`), `--cities`, `--runs` (default 1), `--full-pipeline`,
       `--tolerance`, `--lodes-year`, `--worldpop-year`, `--with-parts`,
@@ -282,13 +284,15 @@ practical. No function name starts with `_`. The quality command is `just ci`.
       report lists refs, commits, cities and settings.
     - _Requirements: 4.3, 5.1, 5.2, 5.6, 6.1, 6.5, 6.6, 7.2, 7.5, 7.7, 8.1, 8.2,
       8.3, 8.4, 8.5, 9.1, 9.9, 10.2, 10.4, 10.5, 10.6_
-  - [ ] 13.2 `clean`
+  - [x] 13.2 `clean`
     - Add `clean [--work-dir PATH]`, calling `trees.clean`; an error naming a
-      worktree that cannot be removed exits 2.
-    - Tests: `clean` on a populated and on an empty work directory.
+      worktree that cannot be removed exits 2, and a folder holding files that
+      are not the bench's is refused untouched.
+    - Tests: `clean` on a populated and on an empty work directory, on an
+      unrelated folder, and on a locked worktree (`test_trees.py`).
     - _Requirements: 6.7_
 
-- [ ] 14. Checkpoint: the whole member passes the quality checks
+- [x] 14. Checkpoint: the whole member passes the quality checks
   - Run `just ci`.
   - Run `uv run bna-bench run --help` and check that every option of task 13.1
     is listed.
@@ -298,7 +302,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
     `just compose-up`; fetch #1318 and #1107 and rebase them on `main` locally
     (they are built on an older `main`, and the bench refuses a branch that does
     not contain its baseline).
-  - [ ] 15.1 Same commit twice on Santa Rosa, NM
+  - [x] 15.1 Same commit twice on Santa Rosa, NM
     - Run the same commit as baseline and candidate (both use one tree):
 
       ```bash
@@ -309,10 +313,13 @@ practical. No function name starts with `_`. The quality command is `just ci`.
     - Every file is `SAME`, the exit code is 0, and the report states that the
       candidate changed no result.
     - _Requirements: 2.8, 4.1, 8.2_
-  - [ ] 15.2 The chain is faithful to `bna run`
-    - Run `bna run` on Santa Rosa from the repository, then
+  - [x] 15.2 The chain is faithful to `bna run`
+    - Run `bna run` on Santa Rosa from the repository with
+      `--data-dir <a copy of the run's data/ folder>`, so that it reads the
+      bench's inputs, then
       `uv run bna-bench compare <bna-run-export> <bench-baseline-export>`:
-      `SAME`.
+      `SAME`. (Without it, `bna run` reads `./data`, whose extracts may be
+      older: see `findings.md` 1.5.)
     - _Requirements: 8.1_
   - [ ] 15.3 A refactor: #1318 on a cities file
     - `uv run bna-bench run <pr1318-rebased> --cities <xs-us.csv>` (a CSV of the
@@ -331,7 +338,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
       columns of `neighborhood_ways.geojson`, the block pairs and the scores;
       the exit code is 1.
     - _Requirements: 3.2, 3.3, 3.4, 4.2_
-  - [ ] 15.5 Timing with and without hyperfine
+  - [x] 15.5 Timing with and without hyperfine
     - Run the following, then the same again with hyperfine hidden from `PATH`:
 
       ```bash
@@ -343,13 +350,39 @@ practical. No function name starts with `_`. The quality command is `just ci`.
       shows the warning and names the built-in timer; the database settings
       section warns about the settings not in effect (#1331).
     - _Requirements: 9.1, 9.2, 9.3, 9.6, 9.7, 9.8, 9.9, 9.10, 10.5, 10.6_
-  - [ ] 15.6 Clean up
+  - [x] 15.6 Clean up
     - `uv run bna-bench clean`: the trees and the work directory are gone,
       `git worktree list` shows only the repository, and `git status` is
       unchanged.
     - _Requirements: 6.2, 6.7_
 
-- [ ] 16. Final checkpoint
+- [x] 16. Render the report on a terminal
+  - Create `packages/bench/src/bna/bench/display.py` (`Format`, `resolve`,
+    `print_report`): `auto` renders the Markdown with Rich when standard output
+    is a terminal and writes it as is otherwise; `--format rich` and
+    `--format markdown` force either. Declare `rich>=15.0.0,<16` in
+    `packages/bench/pyproject.toml` and run `uv lock`.
+  - In `packages/bench/src/bna/bench/main.py`, add `--format` to `compare` and
+    `run`, and print both reports with `display.print_report`; `report.md` stays
+    Markdown.
+  - Tests in `packages/bench/tests/test_display.py` (each format on and off a
+    terminal, `NO_COLOR`) and `packages/bench/tests/test_main.py` (`--format` on
+    both commands, an unknown format, `report.md` under `--format rich`).
+  - _Requirements: 3.6, 3.8_
+
+- [x] 17. Lay the report out for reading
+  - In `packages/bench/src/bna/bench/report.py`, render both reports in the
+    layout the team chose (design, `report.py`): headline, overview of the
+    cities, the cities that are not `SAME` first with their scores and one table
+    per changed file, the `SAME` files on one line, then timing, run details
+    and, last, the database settings with every setting and its status.
+  - Tests in `packages/bench/tests/test_report.py` (headline, overview, section
+    order, settings last, whole example keys, shortest distinct values) and
+    updated assertions in `packages/bench/tests/test_main.py`.
+  - _Requirements: 1.2, 3.1, 3.2, 3.3, 3.4, 3.5, 7.7, 8.3, 9.6, 9.10, 10.5,
+    10.6_
+
+- [ ] 18. Final checkpoint
   - Run `just ci` before committing.
   - Paste the acceptance reports (15.1–15.5) into the pull request description.
 

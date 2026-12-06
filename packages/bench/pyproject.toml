@@ -1,0 +1,47 @@
+[project]
+name = "bna-bench"
+dynamic = ["version"]
+description = "Compare a branch of the BNA analyzer against a baseline."
+authors = [
+  { name = "Rémy Greinhofer", email = "remy.greinhofer@gmail.com" },
+  { name = "Luis Alvergue", email = "lalver1@gmail.com" },
+  { name = "Grace Stonecipher", email = "grace@peopleforbikes.org" },
+]
+requires-python = "~=3.15.0"
+license = "MIT"
+dependencies = [
+  "bna-cli",
+  "bna-lib",
+  "platformdirs>=4.14.0",
+  "rich>=15.0.0,<16",
+  "sqlalchemy>=2.1.6,<3",
+  "typer>=0.29.2,<0.30",
+]
+
+[project.scripts]
+bna-bench = "bna.bench.main:app"
+
+[tool.uv.sources]
+bna-cli = { workspace = true }
+bna-lib = { workspace = true }
+
+[tool.hatch.build.targets.wheel]
+# bna is a namespace package shared by every member: hatchling cannot detect
+# it, and no member may ship src/bna/__init__.py.
+packages = ["src/bna"]
+
+[tool.hatch.version]
+path = "../../VERSION"
+pattern = "(?P<version>.+)"
+
+[tool.coverage.run]
+omit = ["*/__init__.py"]
+
+[tool.pytest.ini_options]
+minversion = "6.0"
+addopts = "-p no:warnings --cov-report term-missing --cov-report html --xdoctest"
+testpaths = ["src", "tests"]
+
+[build-system]
+requires = ["hatchling>=1.33.0,<2"]
+build-backend = "hatchling.build"

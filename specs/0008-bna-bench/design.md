@@ -20,7 +20,8 @@ once with the baseline tree, runs `bna import all`, `bna compute` and
 `--runs` is 2 or more, it then times each tree in both orders, with hyperfine
 when it is installed and with `time.perf_counter` otherwise, under the same
 protocol. The report records the refs, cities, verdicts, timings and the
-database settings in effect, as Markdown on standard output and as JSON.
+database settings in effect, on standard output (rendered with Rich on a
+terminal, Markdown otherwise) and as Markdown and JSON files.
 
 The bench never imports the code of the trees it builds: it calls each tree's
 own `bna` executable. It imports `bna-lib` and `bna-cli` (the versions in its
@@ -37,7 +38,7 @@ bna-bench compare A B                 bna-bench run <candidate> [city] [--cities
         │                        │                 database, uv, hyperfine)
         ▼                        │            │
   report (model)                 │            ▼
-   ├─ render_markdown → stdout   │      trees.ensure_tree(baseline), ensure_tree(candidate)
+   ├─ render_markdown → display │      trees.ensure_tree(baseline), ensure_tree(candidate)
    └─ to_json → file             │        git worktree add --detach + uv sync --frozen
                                  │            │
                                  │            ▼
@@ -76,6 +77,7 @@ delegates; it holds no logic. `app()` is the console script entry point.
 
 ```text
 bna-bench compare BASELINE_DIR CANDIDATE_DIR [--tolerance FLOAT] [--json PATH]
+    [--format auto|rich|markdown]   default: auto
 
 bna-bench run CANDIDATE [COUNTRY CITY [REGION] [FIPS_CODE]]
     [--baseline REF]            default: main
@@ -88,15 +90,65 @@ bna-bench run CANDIDATE [COUNTRY CITY [REGION] [FIPS_CODE]]
     [--db-memory INT]           default: 4096 (MB)
     [--work-dir PATH]           default: platformdirs user cache dir "bna-bench"
     [--database-url URL]        env var: DATABASE_URL
+    [--format auto|rich|markdown]   default: auto
 
 bna-bench clean [--work-dir PATH]
 ```
 
-`--lodes-year`, `--worldpop-year`, `--with-parts` and `--database-url` reuse the
-`Annotated` types of `bna.cli.common` (`LODESYear`, `WorldPopYear`,
-`ComputeParts`, `DatabaseURL`), and `COUNTRY CITY REGION FIPS_CODE` reuse
-`Country`, `City`, `Region`, `FIPSCode` (made optional here). The exit code is
-`report.exit_code(...)` (Data Models).
+`--lodes-year` and `--with-parts` reuse the `Annotated` types of
+`bna.cli.common` (`LODESYear`, `ComputeParts`). Three options are the bench's
+own: `--database-url` is optional (with `envvar="DATABASE_URL"`), so that a
+missing URL reaches `database.check_reachable` and its `just compose-up` hint
+instead of Typer's "Missing option" (Requirement 10.2); `--worldpop-year`
+defaults to `None`, leaving `bna`'s own default; and
+`COUNTRY CITY REGION FIPS_CODE` are optional arguments. `run` and `clean`
+delegate to `runner.py` and `trees.py`; every error they raise
+(`runner.BenchErrors`) is printed to standard error with exit code 2. The exit
+code of a report is `report.exit_code(...)` (Data Models). Both `compare` and
+`run` print their report with `display.print_report` and its `--format`
+(Requirements 3.6, 3.8).
+
+### `display.py`: printing the report
+
+```python
+class Format(enum.StrEnum):          # auto, rich, markdown
+def resolve(chosen: Format, *, terminal: bool) -> Format
+def print_report(markdown: str, chosen: Format, stream: IO[str] | None = None) -> None
+```
+
+The report is always built as Markdown by `report.render_markdown`; `display`
+only decides how it reaches standard output. `auto` resolves to `rich` when
+standard output is a terminal (`isatty()`) and to `markdown` otherwise, so that
+`| mdcat`, `| glow -` and `> report.md` get the Markdown. `markdown` writes it
+as is; `rich` renders it with `rich.markdown.Markdown` on a
+`Console(force_terminal=True)`, so that a forced `--format rich` keeps its
+colours through `| less -R` (Rich still honours `NO_COLOR`). Rich is imported
+lazily and is already installed with Typer; the member declares it because it
+imports it. `report.md` in the run's folder is always Markdown.
+
+### `runner.py`: the run
+
+```python
+@dataclass(frozen=True)
+class Request: ...    # the command line: refs, city or cities file, options
+@dataclass(frozen=True)
+class Plan: ...       # a checked request: repo, commits, cities, work dir, URL, timer
+
+def preflight(request: Request, cwd: Path | None = None) -> Plan
+def execute(plan: Plan, progress: Callable[[str], None]) -> RunReport
+def run_city(plan, city, bna, run_dir, options) -> CityResult
+```
+
+- `preflight` runs the checks in the order of the Architecture diagram and
+  raises on the first failure, before any tree exists (Correctness Property 9).
+  It chooses the timer only when `--runs` ≥ 2.
+- `execute` creates the run folder, builds both trees (logging to
+  `<run>/trees.log`), configures the database and reads its settings, then calls
+  `run_city` for each city, and writes `report.md` and `report.json` into the
+  run folder. Progress messages go to standard error.
+- `run_city` never raises: a failing `prepare`, analysis or timing becomes the
+  city's `failure` or `timing_failure`, with its log path, and the next city
+  runs (Requirement 8.4).
 
 ### `rules.py`: normalisation rules
 
@@ -174,41 +226,51 @@ def to_json(report: CompareReport | RunReport) -> str   # dataclasses.asdict + j
 def exit_code(report: CompareReport | RunReport) -> int # 0, 1 or 2
 ```
 
-Markdown sketch of a `run` report:
+The Markdown follows the layout the team chose among three prototypes
+(2026-12-06): the answer first, the detail after, the environment last.
 
-```markdown
-# bna-bench: <candidate> (abc1234) vs main (def5678)
+1. **Title and headline**:
+   ``# bna-bench: `<candidate>` (abc1234) vs `main` (def5678)``, then one line:
+   `✅` and "The candidate changed no result in the compared files." when the
+   exit code is 0 (Requirement 3.5), otherwise the count of cities that differ,
+   failed, failed to time, and are `SAME`, such as "💥 **1 of 3 cities
+   differs**, **1 failed**, 1 `SAME`." Warnings (hyperfine missing) follow.
+2. **Overview**: one row per city (Requirement 8.3): verdict with its icon, the
+   overall score change, the number of files that are not `SAME`, and, when
+   timed, the candidate's change in each order.
+3. **One section per city**, those that are not `SAME` first. A failed city
+   shows its failure and log path. A compared city shows:
+   - its **Scores**: a table of every changed score with both values and the
+     change, or "Unchanged.";
+   - its **Files**: one heading per file that is not `SAME`, with its verdict,
+     its rows on each side and only on one side, the columns found on one side
+     only, and a table with, per changed column, the number of changed rows and
+     one example (key, baseline value, candidate value);
+   - the `SAME` files on one line, with their rows;
+   - the files not compared, the Shapefile parts grouped by layer.
 
-Summary: 3 cities SAME, 1 DIFFERS, 0 failed.
+   A city whose files are all `SAME` gets one sentence and the same one-line
+   list.
 
-## Database settings
+4. **Timing**: the timer, the stage, the runs, and one row per city and order
+   (mean ± σ, change); no verdict.
+5. **Run details**: both refs with their full commit hashes, the start time, the
+   options as a sentence, the tolerance and the run folder.
+6. **Database settings**, last: they matter for the timings but are an
+   environment detail, and go away with v5. A warning line counts the settings
+   not in effect (and, when timed, says the timings do not reflect a tuned
+   database), then a table of every setting written, with its written value,
+   value in effect and status, `⚠️` before any status other than `applied`
+   (Requirements 10.5, 10.6).
 
-| Setting  | Written | In effect | Status                        |
-| -------- | ------- | --------- | ----------------------------- |
-| work_mem | 32MB    | 4MB       | ⚠️ not applied (not reloaded) |
+The `compare` report uses the same blocks for its one folder: title, headline,
+both folders and the tolerance, then Scores and Files as `##` sections.
 
-## santa rosa, new mexico, united states: DIFFERS
-
-| File                      | Verdict | Rows      | Only baseline | Only candidate | Changed cells        |
-| ------------------------- | ------- | --------- | ------------- | -------------- | -------------------- |
-| neighborhood_ways.geojson | DIFFERS | 648 → 648 | 0             | 0              | ft_seg_stress: 375 … |
-
-- e.g. `ft_seg_stress` @ `road_id=365`: 3 → 1
-
-Scores: overall_score 18.51 → 36.81, …
-
-Not compared: neighborhood_ways.dbf, …
-
-## Timing (hyperfine, compute stage, 5 runs + 1 warm-up)
-
-| City       | Order | Baseline      | Candidate     | Candidate vs baseline |
-| ---------- | ----- | ------------- | ------------- | --------------------- |
-| santa rosa | A-B   | 5.42 ± 0.14 s | 5.58 ± 0.13 s | +2.9 %                |
-| santa rosa | B-A   | …             | …             | …                     |
-```
-
-When every file of every city is `SAME`, the summary line says: "The candidate
-changed no result in the compared files." (Requirement 3.5).
+Values in the tables are written by `show_pair`: floats get 4 significant
+digits, or more until the two sides differ, so that a change never looks like
+`0.1576 → 0.1576`; the JSON report keeps every digit. Other values are shortened
+to 60 characters, except the example key, which is how a reviewer finds the row
+and is never shortened.
 
 ### `cities.py`: the corpus
 
@@ -236,7 +298,8 @@ to the country, as in `packages/batch/src/bna/batch/main.py`.
 ```python
 def default_work_dir() -> Path       # platformdirs.user_cache_path("bna-bench")
 def check_outside(work_dir: Path, repo_root: Path) -> None   # raises WorkDirError
-def new_run_dir(work_dir: Path, baseline: Commit, candidate: Commit) -> Path
+def new_run_dir(work_dir: Path, baseline: Commit, candidate: Commit,
+                started: datetime) -> Path                  # raises WorkDirError
 ```
 
 Layout:
@@ -245,6 +308,7 @@ Layout:
 <work-dir>/
 ├── trees/<sha>/                    one detached worktree per commit, with .venv/
 ├── trees/<sha>.ready               written after a successful uv sync
+├── cache/                          bna prepare's download cache (--cache-dir)
 └── runs/<YYYYmmdd-HHMMSS>-<base7>-<cand7>/
     ├── report.md, report.json
     └── <city-slug>/
@@ -265,11 +329,11 @@ class Commit:
     ref: str
     sha: str
 
-def repo_root() -> Path                                   # git rev-parse --show-toplevel
-def resolve(ref: str) -> Commit                           # git rev-parse --verify --quiet <ref>^{commit}
-def check_ancestor(baseline: Commit, candidate: Commit) -> None  # git merge-base --is-ancestor
-def ensure_tree(commit: Commit, work_dir: Path) -> Path   # returns the tree's bna executable
-def clean(work_dir: Path) -> None
+def repo_root(cwd: Path | None = None) -> Path            # git rev-parse --show-toplevel
+def resolve(ref: str, repo: Path) -> Commit               # git rev-parse --verify --quiet <ref>^{commit}
+def check_ancestor(baseline: Commit, candidate: Commit, repo: Path) -> None  # git merge-base --is-ancestor
+def ensure_tree(commit: Commit, work_dir: Path, repo: Path, log: Path) -> Path  # the tree's bna executable
+def clean(work_dir: Path, repo: Path) -> None
 ```
 
 - `ensure_tree`: if `trees/<sha>.ready` exists, reuse the tree (Requirement
@@ -289,11 +353,11 @@ def clean(work_dir: Path) -> None
 ### `database.py`: connection, configuration, settings
 
 ```python
-def check_reachable(database_url: str) -> None        # SELECT 1; raises DatabaseError
+def check_reachable(database_url: str | None) -> None  # SELECT 1; raises DatabaseError
 def configure(database_url: str, cores: int, memory_mb: int) -> None
-def settings_snapshot(database_url: str) -> list[Setting]
-def setting_status(written: str, in_effect: str, unit: str | None,
-                   pending_restart: bool) -> SettingStatus
+def settings_snapshot(database_url: str) -> tuple[Setting, ...] | None
+def setting_status(written: str, in_effect: str, unit: str | None, *,
+                   restart_needed: bool) -> SettingStatus
 ```
 
 - `check_reachable` uses `dbcore.create_psycopg_engine`; its error message
@@ -306,7 +370,7 @@ def setting_status(written: str, in_effect: str, unit: str | None,
 
   ```sql
   SELECT f.name, f.setting AS written, s.setting AS in_effect, s.unit,
-         s.pending_restart
+         s.context, s.pending_restart, current_setting(f.name) AS shown
   FROM pg_file_settings AS f
   INNER JOIN pg_settings AS s USING (name)
   WHERE f.sourcefile LIKE '%postgresql.auto.conf'
@@ -317,8 +381,14 @@ def setting_status(written: str, in_effect: str, unit: str | None,
   comparing (`32MB` against `4096` with unit `kB`; `1024MB` against `16384` with
   unit `8kB`; time units likewise). A written `-1` is PostgreSQL's "auto-tune"
   sentinel (`wal_buffers`) and counts as applied. The status is one of
-  `applied`, `not applied` (differs, no restart pending: the server was not
-  reloaded) or `waiting for a restart` (`pending_restart`).
+  `applied`, `not applied` (differs, a reload would apply it) or
+  `waiting for a restart` (differs, and `restart_needed`: the setting's
+  `context` is `postmaster`, or `pending_restart` is set). `pending_restart`
+  alone is not enough: PostgreSQL only sets it when the server reloads, so a
+  `shared_buffers` written but never reloaded shows `pending_restart = false`.
+- The report shows `shown` (`current_setting`, such as `4MB`) as the value in
+  effect, the way the server reports it; the comparison uses `in_effect`, in the
+  setting's unit.
 - If the query fails (a user without `pg_read_all_settings`), the report says
   the settings could not be read, and the run goes on.
 
@@ -334,10 +404,21 @@ def export_command(bna: Path, export_dir: Path) -> list[str]
 def reset_command(bna: Path) -> list[str]
 ```
 
-- `prepare` runs
-  `bna prepare --data-dir <city>/data <country> <city> <region> <fips_code>`
-  once per city, with the baseline tree, plus `--lodes-year` and
-  `--worldpop-year` when given (Requirement 7.3, 7.4).
+- `prepare` runs, once per city,
+
+  ```text
+  bna prepare --data-dir <city>/data --cache-dir <work-dir>/cache \
+      <country> <city> <region> <fips_code>
+  ```
+
+  with the baseline tree, plus `--lodes-year` and `--worldpop-year` when given
+  (Requirement 7.3, 7.4). Without `--cache-dir`, `bna prepare` would cache its
+  downloads in its own user cache folder, outside the work directory
+  (Requirement 10.3); the bench's cache is shared by all its runs, so each file
+  is downloaded once.
+
+- `AnalysisOptions` carries what both trees share: the database URL, the cache
+  folder, `lodes_year`, `worldpop_year` and `with_parts`.
 - `analyse` runs, in one tree: `bna configure reset`,
   `bna import all --data-dir <city>/data/<slug> …`,
   `bna compute --data-dir <city>/data/<slug> … [--with-parts …]`,
@@ -353,17 +434,24 @@ def reset_command(bna: Path) -> list[str]
 ### `timing.py`: the timers
 
 ```python
+@dataclass(frozen=True)
+class Job:                           # what to time in one tree
+    prepare: str                     # shell string, untimed
+    command: Sequence[str] | str     # one process, or a shell string
+    cwd: Path; env: Mapping[str, str]; log: Path; export: Path
+
 class Timer(Protocol):
     name: str
-    def time(self, prepare: str, command: list[str], runs: int, export: Path | None)
-        -> list[float]                   # wall-clock seconds, one per timed run
+    warning: str | None              # shown once in the report
+    def time(self, job: Job, runs: int) -> list[float]   # seconds per timed run; raises TimingError
 
 class HyperfineTimer: ...   # name = "hyperfine"
 class PerfCounterTimer: ... # name = "built-in (time.perf_counter)"
 
-def select_timer() -> Timer          # shutil.which("hyperfine"); warns once if absent
-def summarise(seconds: list[float]) -> Timing   # mean, sample stdev, n
-def time_city(...) -> list[OrderTiming]          # A-B then B-A
+def select_timer() -> HyperfineTimer | PerfCounterTimer  # shutil.which; the fallback carries the warning
+def summarise(seconds: Sequence[float]) -> Timing        # mean, sample stdev, n
+def time_city(trees, city, city_dir, options, *, timer, runs, full_pipeline)
+    -> tuple[OrderTiming, ...]                           # A-B then B-A
 ```
 
 - Protocol, for each order (A-B, then B-A) and each tree in that order: one
@@ -377,11 +465,19 @@ def time_city(...) -> list[OrderTiming]          # A-B then B-A
   `bna import all … && bna compute … && bna export local-custom <scratch>`.
   `prepare` stays out, because its inputs are shared and already prepared
   (Requirement 7.3).
-- `HyperfineTimer` runs
-  `hyperfine --warmup 1 --runs <n> --prepare <prep> --export-json <file> <command>`
-  (with `-N` when the command is a single process), once per tree and per order,
-  and reads `results[0].measurements[].time_wall_clock.value` (hyperfine 2.0
-  layout).
+- `HyperfineTimer` runs, once per tree and per order,
+
+  ```text
+  hyperfine -N|-S --warmup 1 --runs <n> --show-output \
+      --prepare <prep> --export-json <file> <command>
+  ```
+
+  `-N` when the command is a single process, `-S` when it is a shell string
+  (hyperfine 2.0 refuses unquoted `&&` without one of them). The preparation
+  always runs through the shell. `--show-output` keeps `bna`'s output in
+  `timing.log`, so a failure can be read there. It reads
+  `results[0].measurements[].time_wall_clock.value` (hyperfine 2.0 layout).
+
 - `PerfCounterTimer` runs the preparation and the command with `process.run` and
   measures the command with `time.perf_counter()`.
 - `summarise` is the only place statistics are computed, for both timers, so
@@ -392,10 +488,18 @@ def time_city(...) -> list[OrderTiming]          # A-B then B-A
 ### `process.py`: subprocess helper
 
 ```python
-def run(args: list[str] | str, *, cwd: Path, log: Path | None, env: Mapping[str, str],
-        shell: bool = False) -> int
-def capture(args: list[str], *, cwd: Path) -> str   # for git queries; raises on failure
+def run(args: Sequence[str] | str, *, cwd: Path, log: Path | None,
+        env: Mapping[str, str]) -> int              # a string runs through the shell
+def capture(args: Sequence[str], *, cwd: Path) -> str   # for git queries; raises ProcessError
+def environment(overrides: Mapping[str, str] | None = None,
+                remove: Sequence[str] = ()) -> dict[str, str]
 ```
+
+`run` appends to the log the command (after `$`) and then its output, and
+returns 127 when the command cannot be started; `None` as the log discards the
+output. Errors raised by the other modules (`CitiesError`, `WorkDirError`,
+`TreeError`, `DatabaseError`) all name what failed; `main.py` turns them into a
+message on standard error and exit code 2.
 
 ## Data Models
 
@@ -418,7 +522,7 @@ class FileComparison:
     columns_only_candidate: tuple[str, ...] = ()
     changed_cells: Mapping[str, int] = {}        # column → count
     examples: Mapping[str, CellExample] = {}
-    missing_from: str | None = None              # "baseline" | "candidate"
+    only_in: str | None = None                   # MISSING: "baseline" | "candidate", the side that has it
     error: str | None = None
 
 @dataclass(frozen=True)
@@ -431,7 +535,7 @@ class FolderComparison:
     scores: tuple[ScoreChange, ...] | None       # None: no scores file on a side
 
 @dataclass(frozen=True)
-class CompareReport:  baseline: Path; candidate: Path; tolerance: float; result: FolderComparison
+class CompareReport:  baseline: str; candidate: str; tolerance: float; result: FolderComparison
 
 @dataclass(frozen=True)
 class Timing:        mean: float; stdev: float; runs: int
@@ -439,7 +543,7 @@ class Timing:        mean: float; stdev: float; runs: int
 class OrderTiming:   order: str; baseline: Timing; candidate: Timing; relative: float
 
 @dataclass(frozen=True)
-class Setting:       name: str; written: str; in_effect: str; unit: str | None; status: str
+class Setting:       name: str; written: str; in_effect: str; status: str   # in_effect carries its unit
 
 @dataclass(frozen=True)
 class CityResult:
@@ -447,12 +551,14 @@ class CityResult:
     comparison: FolderComparison | None
     failure: str | None                          # message and log path
     timings: tuple[OrderTiming, ...] = ()
+    timing_failure: str | None = None            # message and log path
 
 @dataclass(frozen=True)
 class RunReport:
     baseline: Commit
     candidate: Commit
     started: str                                 # ISO 8601
+    run_dir: str                                 # the run folder
     tolerance: float
     options: Mapping[str, object]                # runs, full_pipeline, lodes_year, …
     timer: str | None                            # None when --runs is 1
@@ -461,8 +567,9 @@ class RunReport:
     cities: tuple[CityResult, ...]
 ```
 
-`exit_code`: 2 if any file is `ERROR` or any city has a `failure`; else 1 if any
-file is `DIFFERS` or `MISSING`; else 0 (Requirement 4).
+`exit_code`: 2 if any file is `ERROR` or any city has a `failure` or a
+`timing_failure`; else 1 if any file is `DIFFERS` or `MISSING`; else 0
+(Requirement 4).
 
 ## Correctness Properties
 
@@ -510,6 +617,7 @@ file is `DIFFERS` or `MISSING`; else 0 (Requirement 4).
 | `run`: `prepare` or a stage fails for a city, on either tree | City recorded as failed with its log path; next city                       | 2    |
 | `run`: a timed run fails                                     | City's timing recorded as failed with its log path; next city              | 2    |
 | `clean`: a worktree cannot be removed                        | Error naming it; the rest of the work directory is kept                    | 2    |
+| `clean`: the folder holds files that are not the bench's     | Error naming them; nothing is removed                                      | 2    |
 
 Errors are printed to standard error; the report, when there is one, goes to
 standard output.
@@ -545,10 +653,11 @@ standard output.
 Unit tests under `packages/bench/tests/`, mirroring the modules
 (`test_compare.py`, `test_rules.py`, `test_report.py`, `test_cities.py`,
 `test_workdir.py`, `test_trees.py`, `test_database.py`, `test_pipeline.py`,
-`test_timing.py`, `test_process.py`, `test_main.py`; fixtures such as a trimmed
-hyperfine JSON export in `packages/bench/tests/data/`), run by `just test` with
-`--cov=bna.bench`. Doctests (xdoctest) for the happy path of pure helpers
-(`normalise`, `values_equal`, `setting_status`, `summarise`).
+`test_timing.py`, `test_process.py`, `test_display.py`, `test_main.py`; fixtures
+such as a trimmed hyperfine JSON export in `packages/bench/tests/fixtures/`),
+run by `just test` with `--cov=bna.bench`. Doctests (xdoctest) for the happy
+path of pure helpers (`normalise`, `values_equal`, `setting_status`,
+`summarise`).
 
 - **Comparator**: small export folders written to `tmp_path` by a fixture helper
   (a few CSV rows and GeoJSON features). One test per Correctness Property 1–5,
@@ -574,7 +683,12 @@ hyperfine JSON export in `packages/bench/tests/data/`), run by `just test` with
   real one); `select_timer` with and without hyperfine on `PATH` (warning once);
   the order and count of calls both timers make (`process.run` mocked), which
   checks Correctness Property 11.
-- **Command line**: `CliRunner` for `--version`, the argument rules (city vs
+- **Display**: `resolve` for each format on and off a terminal; Markdown written
+  as is; Rich rendering on a fake terminal, forced into a pipe, and under
+  `NO_COLOR`. `CliRunner`'s output is not a terminal, so the other command-line
+  tests read Markdown.
+- **Command line**: `CliRunner` for `--version`, `--format` on `compare` and
+  `run` (with `report.md` still Markdown), the argument rules (city vs
   `--cities`), exit codes, and that every preflight error happens before
   `ensure_tree` is called (Correctness Property 9).
 - **Acceptance** (manual, against the database started with `just compose-up`,
@@ -609,11 +723,13 @@ hyperfine JSON export in `packages/bench/tests/data/`), run by `just test` with
 
 - `bna-lib` and `bna-cli`, workspace sources, unversioned (team decision).
 - `typer>=0.29.2,<0.30`, as the other members.
+- `rich>=15.0.0,<16`, as `bna-cli` and `bna-cache-warmer` (already installed
+  with Typer), to render the report on a terminal.
 - `platformdirs>=4.14.0` (imported directly for the default work directory;
   already a `bna-lib` dependency).
 - `sqlalchemy` only through `bna-lib`'s engine helper; if `database.py` imports
   `sqlalchemy.text` directly, declare `sqlalchemy>=2.1.6,<3` in the member.
 - External tools: `git`, `uv`; `hyperfine` optional.
-- No new third-party library: the comparator, the built-in timer and the
+- No other third-party library: the comparator, the built-in timer and the
   statistics use the standard library (`csv`, `json`, `math`, `statistics`,
   `time`, `shlex`, `subprocess`).
