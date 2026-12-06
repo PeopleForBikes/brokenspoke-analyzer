@@ -70,7 +70,7 @@ runs. It runs inside the agent sandbox against a database started by a person.
 - **Set-like column**: an array column whose order carries no meaning (for
   example `road_ids`, `blockid20`), compared as a sorted list.
 - **Tolerance**: the relative and absolute difference under which two numbers
-  are considered equal.
+  are considered equal, unless both are integers.
 - **Corpus**: the cities a run uses: the cities of a CSV file (such as the
   `integration/e2e-cities-*.csv` files), or a single city.
 - **Order**: the sequence in which the two trees are timed: baseline then
@@ -120,6 +120,8 @@ code are reported as `SAME`.
    random identifier in exports made before #1328).
 5. The system SHALL consider two numbers equal when they differ by no more than
    the tolerance, relative or absolute; the default tolerance SHALL be `1e-9`.
+   Two integers SHALL be equal only when they are exactly equal, and a digit
+   string with a leading zero SHALL be compared as text.
 6. WHEN a user passes `--tolerance <value>`, the system SHALL use that value
    instead of the default.
 7. The system SHALL compare geometries exactly.

@@ -163,6 +163,7 @@ def test_snapshot_query_failure_gives_none(mocker: MockerFixture) -> None:
         "SELECT", {}, Exception("permission denied for view pg_file_settings")
     )
     assert database.settings_snapshot(URL) is None
+    engine.dispose.assert_called_once()
 
 
 @pytest.mark.parametrize("url", [None, ""])
@@ -185,6 +186,14 @@ def test_unreachable_database(mocker: MockerFixture) -> None:
     assert "secret" not in message
     assert "connection refused" in message
     assert "just compose-up" in message
+
+
+def test_unreachable_database_without_message(mocker: MockerFixture) -> None:
+    """Ensure an error with an empty message is named by its type."""
+    engine = engine_returning(mocker, [])
+    engine.connect.side_effect = OperationalError("SELECT 1", {}, ConnectionError())
+    with pytest.raises(database.DatabaseError, match=r"\(ConnectionError\)"):
+        database.check_reachable(URL)
 
 
 def test_reachable_database(mocker: MockerFixture) -> None:

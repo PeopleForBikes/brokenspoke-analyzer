@@ -3,9 +3,10 @@ Compare two export folders, file by file.
 
 The comparison is semantic: rows are matched by their natural key, set-like
 arrays are compared regardless of the order of their elements, ignored columns
-are skipped, and numbers are equal within a tolerance (see ``bna.bench.rules``).
-Geometries and other arrays are compared exactly. Only the standard library is
-used, so the comparison needs no database, no git and no network.
+are skipped, and non-integer numbers are equal within a tolerance (see
+``bna.bench.rules``). Integers, geometries and other arrays are compared
+exactly. Only the standard library is used, so the comparison needs no database,
+no git and no network.
 """
 
 import csv
@@ -43,6 +44,13 @@ SCORE_VALUE = "score_normalized"
 # A plain decimal number. `float()` also accepts "nan", "inf" or "1_000", which
 # would turn identifiers and text into numbers, and NaN never equals itself.
 NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+
+# An integer without leading zeros. Integers are identifiers or counts, compared
+# exactly: a relative tolerance would let large identifiers that differ (OSM
+# ids, block ids) pass as equal. A digit string with a leading zero is a code
+# (such as a FIPS code), and stays a string, so that "06" never equals "6".
+INTEGER = re.compile(r"[+-]?(?:0|[1-9]\d*)")
+LEADING_ZERO = re.compile(r"[+-]?0\d+")
 
 
 class ParseError(ValueError):
@@ -132,8 +140,10 @@ def normalise(value: object, *, set_like: bool = False) -> Hashable:
     """
     Turn a value into a comparable, hashable form.
 
-    An empty string becomes ``None``, a decimal string a ``float``, an array a
-    tuple (sorted when ``set_like``), an object a sorted tuple of its items.
+    An empty string becomes ``None``, an integer string an ``int``, any other
+    decimal string a ``float``, an array a tuple (sorted when ``set_like``), an
+    object a sorted tuple of its items. A digit string with a leading zero stays
+    a string.
 
     Parameters:
         value: the value read from a file.
@@ -146,6 +156,10 @@ def normalise(value: object, *, set_like: bool = False) -> Hashable:
         >>> normalise("")
         >>> normalise("0.1")
         0.1
+        >>> normalise("1234567890")
+        1234567890
+        >>> normalise("06")
+        '06'
         >>> normalise("nan")
         'nan'
         >>> normalise(["b", "a"], set_like=True)
@@ -159,6 +173,10 @@ def normalise(value: object, *, set_like: bool = False) -> Hashable:
     match value:
         case str() if not value:
             result = None
+        case str() if INTEGER.fullmatch(value):
+            result = int(value)
+        case str() if LEADING_ZERO.fullmatch(value):
+            result = value
         case str() if NUMBER.fullmatch(value):
             result = float(value)
         case None | bool() | str() | int() | float():
@@ -194,10 +212,11 @@ def values_equal(a: object, b: object, tolerance: float) -> bool:
     """
     Compare two normalised values.
 
-    Two numbers are equal when they differ by no more than the tolerance,
-    relatively or absolutely. A boolean only equals a boolean (in Python,
-    ``True == 1``). Anything else, arrays and geometries included, must be
-    exactly equal.
+    Two integers must be exactly equal. Two other numbers are equal when they
+    differ by no more than the tolerance, relatively or absolutely, so that an
+    integer and a float (``100`` and ``99.99999999999999``) can still be equal.
+    A boolean only equals a boolean (in Python, ``True == 1``). Anything else,
+    arrays and geometries included, must be exactly equal.
 
     Parameters:
         a: a normalised value.
@@ -216,9 +235,13 @@ def values_equal(a: object, b: object, tolerance: float) -> bool:
         False
         >>> values_equal(True, 1.0, 1e-9)
         False
+        >>> values_equal(1234567890, 1234567891, 1e-9)
+        False
     """
     if isinstance(a, bool) or isinstance(b, bool):
         return type(a) is type(b) and a == b
+    if isinstance(a, int) and isinstance(b, int):
+        return a == b
     if is_number(a) and is_number(b):
         return math.isclose(
             float(a),  # ty: ignore[invalid-argument-type]

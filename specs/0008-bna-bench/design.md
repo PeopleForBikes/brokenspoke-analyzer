@@ -104,10 +104,13 @@ instead of Typer's "Missing option" (Requirement 10.2); `--worldpop-year`
 defaults to `None`, leaving `bna`'s own default; and
 `COUNTRY CITY REGION FIPS_CODE` are optional arguments. `run` and `clean`
 delegate to `runner.py` and `trees.py`; every error they raise
-(`runner.BenchErrors`) is printed to standard error with exit code 2. The exit
-code of a report is `report.exit_code(...)` (Data Models). Both `compare` and
-`run` print their report with `display.print_report` and its `--format`
-(Requirements 3.6, 3.8).
+(`runner.BenchErrors`), and every `OSError` of `compare`, `run` and `clean`, is
+printed to standard error with exit code 2. The console script is `main.main`,
+which runs the Typer app and turns any other exception into its traceback and
+exit code 2, so that a crash never exits with 1 ("differs"). The exit code of a
+report is `report.exit_code(...)` (Data Models). Both `compare` and `run` print
+their report with `display.print_report` and its `--format` (Requirements 3.6,
+3.8).
 
 ### `display.py`: printing the report
 
@@ -205,11 +208,14 @@ def compare_scores(baseline: list[Row], candidate: list[Row], tolerance: float)
 - `load_rows`: a CSV row is a `dict[str, str]` from `csv.DictReader`; a GeoJSON
   feature becomes its `properties` plus a `__geometry__` entry holding the
   `geometry` object.
-- `normalise`: an empty CSV string becomes `None`; a string that parses as a
-  float becomes a `float`; a list becomes a tuple, sorted when `set_like`; a
-  dict becomes a sorted tuple of items (so geometries compare exactly, by
-  value).
-- `values_equal`: two numbers are equal when
+- `normalise`: an empty CSV string becomes `None`; an integer string without
+  leading zeros becomes an `int`; a digit string with a leading zero (a code
+  such as `06`) stays a string; any other decimal string becomes a `float`; a
+  list becomes a tuple, sorted when `set_like`; a dict becomes a sorted tuple of
+  items (so geometries compare exactly, by value).
+- `values_equal`: two integers compare with `==`, since a relative tolerance
+  would let large identifiers that differ (OSM ids, block ids) pass as equal;
+  two other numbers are equal when
   `math.isclose(a, b, rel_tol=tolerance, abs_tol=tolerance)`; anything else
   compares with `==`.
 - Columns: the union of both sides' columns, minus `IGNORED_COLUMNS`. Columns
@@ -602,8 +608,9 @@ class RunReport:
    `only_baseline`/`only_candidate`, `columns_only_*` and the example values.
 3. **Order independence**: permuting the rows of any file, or the elements of a
    set-like column, does not change the result.
-4. **Tolerance**: two numbers within the tolerance never count as a changed
-   cell; with tolerance 0, any difference does.
+4. **Tolerance**: two numbers within the tolerance, unless both are integers,
+   never count as a changed cell; with tolerance 0, any difference does. Two
+   integers that differ always do.
 5. **Ignored columns never matter**: changing `tdg_id` alone gives `SAME`.
 6. **Exit code agrees with the report**: 0 if and only if the summary says the
    candidate changed no result; 2 whenever an error or failure is listed.
@@ -660,7 +667,7 @@ standard output.
 - **Member `pyproject.toml`**: modelled on `packages/batch/pyproject.toml`
   (dynamic version from `../../VERSION`, `packages = ["src/bna"]`,
   `requires-python = "~=3.15.0"`, xdoctest in `addopts`), with
-  `[project.scripts] bna-bench = "bna.bench.main:app"`.
+  `[project.scripts] bna-bench = "bna.bench.main:main"`.
 - **Library and CLI**: only public helpers are used: `bna.cli.common` (option
   types, `version_callback`), `bna.lib.core.analysis.osmnx_query`,
   `bna.lib.database.dbcore` (`create_psycopg_engine`, `configure_db`). Nothing

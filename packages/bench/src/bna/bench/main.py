@@ -9,6 +9,7 @@ uv run bna-bench --help
 """
 
 import pathlib
+import sys
 from typing import Annotated
 
 import typer
@@ -79,6 +80,40 @@ def fail(message: str) -> typer.Exit:
     return typer.Exit(2)
 
 
+def describe(error: OSError) -> str:
+    """
+    Describe a file system error: the file, if known, and the reason.
+
+    Parameters:
+        error: the error.
+
+    Returns:
+        The description.
+
+    Examples:
+        >>> describe(PermissionError(13, "Permission denied", "/readonly"))
+        '/readonly: Permission denied'
+        >>> describe(OSError("disk full"))
+        'disk full'
+    """
+    reason = error.strerror or str(error)
+    return f"{error.filename}: {reason}" if error.filename else reason
+
+
+def main() -> None:
+    """
+    Run ``bna-bench``.
+
+    An unexpected exception still prints its traceback, but exits with 2
+    (error) rather than Python's 1, which ``bna-bench`` uses for "differs".
+    """
+    try:
+        app()
+    except Exception as e:  # noqa: BLE001
+        sys.excepthook(type(e), e, e.__traceback__)
+        raise SystemExit(2) from None
+
+
 @app.command()
 def compare(
     baseline_dir: Annotated[
@@ -103,11 +138,15 @@ def compare(
     for folder in (baseline_dir, candidate_dir):
         if not folder.is_dir():
             raise fail(f"{folder} does not exist or is not a directory")
+    try:
+        result = comparator.compare_folders(baseline_dir, candidate_dir, tolerance)
+    except OSError as e:
+        raise fail(f"cannot compare the folders: {describe(e)}") from e
     value = report.CompareReport(
         baseline=str(baseline_dir),
         candidate=str(candidate_dir),
         tolerance=tolerance,
-        result=comparator.compare_folders(baseline_dir, candidate_dir, tolerance),
+        result=result,
     )
     if not value.result.files:
         raise fail(
@@ -246,6 +285,8 @@ def run(
         value = runner.execute(plan, progress)
     except runner.BenchErrors as e:
         raise fail(str(e)) from e
+    except OSError as e:
+        raise fail(describe(e)) from e
     display.print_report(report.render_markdown(value), report_format)
     raise typer.Exit(report.exit_code(value))
 
@@ -258,4 +299,6 @@ def clean(work_dir: WorkDir = None) -> None:
         trees.clean(folder, trees.repo_root())
     except trees.TreeError as e:
         raise fail(str(e)) from e
+    except OSError as e:
+        raise fail(describe(e)) from e
     progress(f"Removed {folder}")

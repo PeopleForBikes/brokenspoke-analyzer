@@ -114,9 +114,10 @@ def connect(database_url: str | None) -> sqlalchemy.Engine:
             conn.execute(sqlalchemy.text("SELECT 1"))
     except (SQLAlchemyError, ValueError) as e:
         cause = getattr(e, "orig", None) or e
+        reason = (str(cause).strip().splitlines() or [type(cause).__name__])[0]
         raise DatabaseError(
             f"cannot reach the database at {redact(database_url)} "
-            f"({str(cause).strip().splitlines()[0]}): {START_HINT}"
+            f"({reason}): {START_HINT}"
         ) from e
     return engine
 
@@ -290,11 +291,15 @@ def settings_snapshot(database_url: str) -> tuple[Setting, ...] | None:
     """
     try:
         engine = dbcore.create_psycopg_engine(database_url)
-        with engine.connect() as conn:
-            rows = conn.execute(sqlalchemy.text(SETTINGS_QUERY)).mappings().all()
-        engine.dispose()
     except SQLAlchemyError, ValueError:
         return None
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(sqlalchemy.text(SETTINGS_QUERY)).mappings().all()
+    except SQLAlchemyError:
+        return None
+    finally:
+        engine.dispose()
     return tuple(
         Setting(
             name=row["name"],

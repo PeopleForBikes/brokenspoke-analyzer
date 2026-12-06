@@ -19,7 +19,7 @@ dependencies = [
 ]
 
 [project.scripts]
-bna-bench = "bna.bench.main:app"
+bna-bench = "bna.bench.main:main"
 
 [tool.uv.sources]
 bna-cli = { workspace = true }

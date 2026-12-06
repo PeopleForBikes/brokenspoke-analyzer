@@ -7,6 +7,7 @@ import json
 import pathlib
 import shutil
 import subprocess
+import sys
 from importlib import metadata
 from typing import TYPE_CHECKING
 
@@ -15,6 +16,7 @@ from typer.testing import CliRunner
 
 from bna.bench import (
     cities,
+    compare,
     database,
     main,
     pipeline,
@@ -173,6 +175,49 @@ def test_compare_json_cannot_be_written(tmp_path: pathlib.Path) -> None:
     result = runner.invoke(main.app, ["compare", str(a), str(a), "--json", str(out)])
     assert result.exit_code == 2
     assert "cannot be written" in result.output
+
+
+def test_compare_unreadable_folder_exits_2(
+    tmp_path: pathlib.Path, mocker: MockerFixture
+) -> None:
+    """Ensure a file system error is an error (2), not "differs" (1)."""
+    a = export(tmp_path / "a")
+    mocker.patch.object(
+        compare,
+        "compare_folders",
+        side_effect=PermissionError(13, "Permission denied", str(a)),
+    )
+    result = runner.invoke(main.app, ["compare", str(a), str(a)])
+    assert result.exit_code == 2
+    assert f"cannot compare the folders: {a}: Permission denied" in result.output
+
+
+def test_unexpected_exception_exits_2(
+    tmp_path: pathlib.Path,
+    mocker: MockerFixture,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Ensure a crash shows its traceback and exits with 2, not 1 ("differs")."""
+    a = export(tmp_path / "a")
+    mocker.patch.object(compare, "compare_folders", side_effect=RuntimeError("boom"))
+    mocker.patch.object(sys, "argv", ["bna-bench", "compare", str(a), str(a)])
+    # Typer installs its own hook; restore the original after the test.
+    mocker.patch.object(sys, "excepthook", sys.excepthook)
+    with pytest.raises(SystemExit) as raised:
+        main.main()
+    assert raised.value.code == 2
+    assert "RuntimeError: boom" in capsys.readouterr().err
+
+
+def test_main_keeps_the_exit_code(
+    tmp_path: pathlib.Path, mocker: MockerFixture
+) -> None:
+    """Ensure the console script exits with the command's own exit code."""
+    a = export(tmp_path / "a")
+    mocker.patch.object(sys, "argv", ["bna-bench", "compare", str(a), str(a)])
+    with pytest.raises(SystemExit) as raised:
+        main.main()
+    assert raised.value.code == 0
 
 
 # --- run -------------------------------------------------------------------
@@ -388,6 +433,16 @@ def test_run_same_results_exits_0_and_writes_the_reports(bench: Bench) -> None:
     document = json.loads((run_dir / "report.json").read_text())
     assert document["exit_code"] == 0
     assert document["candidate"] == {"ref": "feature", "sha": f"{'feature':0<40}"}
+
+
+def test_run_file_system_error_exits_2(bench: Bench) -> None:
+    """Ensure a file system error is an error (2), not "differs" (1)."""
+    bench.ensure_tree.side_effect = PermissionError(
+        13, "Permission denied", "/readonly/trees"
+    )
+    result = bench.invoke("feature", "spain", "valencia")
+    assert result.exit_code == 2, result.output
+    assert "/readonly/trees: Permission denied" in result.output
 
 
 def test_run_differences_exit_1(bench: Bench) -> None:

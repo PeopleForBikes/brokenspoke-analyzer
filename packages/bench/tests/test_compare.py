@@ -165,12 +165,16 @@ def test_unparsable_files_raise(
     ("value", "expected"),
     [
         ("", None),
-        ("12", 12.0),
+        ("12", 12),
+        ("-7", -7),
+        ("0", 0),
+        ("12.0", 12.0),
         ("-1.5e3", -1500.0),
         ("nan", "nan"),
         ("inf", "inf"),
         ("t", "t"),
-        ("0818310", 818310.0),
+        ("0818310", "0818310"),
+        ("06", "06"),
         (None, None),
         (True, True),
         (3, 3),
@@ -178,7 +182,9 @@ def test_unparsable_files_raise(
 )
 def test_normalise_scalars(value: object, expected: object) -> None:
     """Ensure scalars normalise as documented."""
-    assert compare.normalise(value) == expected
+    result = compare.normalise(value)
+    assert result == expected
+    assert type(result) is type(expected)
 
 
 def test_normalise_set_like_and_ordered_arrays() -> None:
@@ -203,6 +209,9 @@ def test_geometries_compare_exactly() -> None:
         (1.0, 1.0, 0.0, True),
         (0.0, 1e-10, 1e-9, True),
         (1, 1.0, 0.0, True),
+        (1234567890, 1234567891, 1e-9, False),
+        (360610001001000, 360610001001001, 1e-9, False),
+        (100, 100.0 - 1e-12, 1e-9, True),
         (True, 1.0, 1e-9, False),
         ("a", "a", 0.0, True),
     ],
@@ -275,6 +284,24 @@ def test_file_without_rule_compares_as_multiset_with_tolerance() -> None:
     )
     assert result.unkeyed == "the file has no natural key"
     assert result.changed_cells == {}
+
+
+def test_large_identifiers_compare_exactly() -> None:
+    """Ensure identifiers that differ never pass within the tolerance."""
+    rule = rules.rule_for(WAYS)
+    baseline = [{"road_id": "1", "osm_id": "1234567890"}]
+    candidate = [{"road_id": "1", "osm_id": "1234567891"}]
+    result = compare.compare_file(WAYS, baseline, candidate, rule, 1e-9)
+    assert result.changed_cells == {"osm_id": 1}
+    rule = rules.rule_for("unknown.csv")
+    baseline = [{"blockid": "360610001001000"}, {"fips": "06"}]
+    candidate = [{"blockid": "360610001001001"}, {"fips": "6"}]
+    result = compare.compare_file("unknown.csv", baseline, candidate, rule, 1e-9)
+    assert (result.verdict, result.only_baseline, result.only_candidate) == (
+        Verdict.DIFFERS,
+        2,
+        2,
+    )
 
 
 def test_duplicate_keys_fall_back_to_multiset() -> None:
