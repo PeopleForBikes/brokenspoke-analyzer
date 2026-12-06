@@ -273,6 +273,28 @@ folder.
 **Cost**: none in a real run (the default work directory is absolute); any
 relative `--work-dir` would have failed every city.
 
+### 2.7 Typer colours its output on GitHub Actions, even when it is not a terminal
+
+Typer 0.29 forces Rich's terminal mode, colours included, as soon as
+`GITHUB_ACTIONS`, `FORCE_COLOR` or `PY_COLORS` is set, whether the output is a
+terminal or not (`typer/rich_utils.py`, `FORCE_TERMINAL`, read once at import).
+`test_unexpected_exception_exits_2` (`packages/bench/tests/test_main.py`)
+checked that the traceback ends with `RuntimeError: boom`: it passed locally and
+under `just ci`, but failed on GitHub Actions, where the ANSI codes split the
+text into `RuntimeError: ` and `boom`. The test now matches against
+`click.unstyle` of the output. `_TYPER_FORCE_DISABLE_TERMINAL` turns the
+behaviour off, but Typer reads it at import too, so a test cannot set it once
+Typer is loaded.
+
+Any test that reads Typer's styled output (tracebacks, Rich help) should strip
+the codes first. Every other test of the workspace passes with `GITHUB_ACTIONS`
+set (419 in all, after the fix).
+
+**Caught by**: CI on #1329; reproduced locally with
+`env -i HOME=<empty> PATH=… CI=true GITHUB_ACTIONS=true uv run pytest packages/bench`.
+
+**Cost**: one red CI run after the push.
+
 ## 3. Method — what actually worked
 
 ### 3.1 Check the comparator on exports whose differences are known
