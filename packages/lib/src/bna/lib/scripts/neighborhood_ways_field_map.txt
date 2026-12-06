@@ -1,7 +1,6 @@
 name ROAD_NAME
 intersection_from INT_FROM
 intersection_to	INT_TO
-tdg_id UNIQUE_ID
 functional_class FUNC_CLS
 speed_limit SPEED_LIM
 one_way_car ONEWAY_CAR

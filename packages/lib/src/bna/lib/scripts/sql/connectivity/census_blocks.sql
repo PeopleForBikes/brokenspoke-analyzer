@@ -154,6 +154,7 @@ SET road_ids = array((
                 )
             ) > :block_road_min_length
         )
+    ORDER BY ways.road_id
 ));
 
 ALTER TABLE neighborhood_census_blocks DROP COLUMN IF EXISTS tmp_geom_buffer;

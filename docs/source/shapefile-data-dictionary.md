@@ -13,7 +13,6 @@ Describe the fields that exist in shapefiles like `neighborhood_ways.shp`.
 | INTERSECTI    | Intersection identifier for the "from" node                                                  |
 | INTERSE_01    | Intersection identifier for the "to" node                                                    |
 | OSM_ID        | OpenStreetMap ID                                                                             |
-| TDG_ID        | Unique identifier                                                                            |
 | FUNCTIONAL    | OSM Functional Class                                                                         |
 | PATH_ID       | Identifier for parent path/trail (where applicable)                                          |
 | SPEED_LIMI    | Speed limit                                                                                  |

@@ -78,10 +78,10 @@ def load_csv_file(
     import_csv_file_with_header(engine, csvfile, table)
 
 
-def export_to_csv(engine: Engine, csvfile: pathlib.Path, table: str) -> None:
-    """Dump the table content into a CSV file."""
+def export_to_csv(engine: Engine, csvfile: pathlib.Path, query: str) -> None:
+    """Dump the result of a `SELECT` query into a CSV file."""
     csvfile_str = sanitize_sql_filename(str(csvfile.resolve()))
-    psql_cmd = f"\\copy {table} TO '{csvfile_str}' WITH (FORMAT CSV, HEADER);"
+    psql_cmd = f"\\copy ({query}) TO '{csvfile_str}' WITH (FORMAT CSV, HEADER);"
     database_url = engine.engine.url.set(drivername="postgresql").render_as_string(
         hide_password=False,
     )
