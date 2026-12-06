@@ -325,7 +325,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
       to the import for non-US cities and `bna import all` does not. Done on
       Orange, Australia: every file `SAME` but `residential_speed_limit.csv`
       (`city_speed` 30 against empty), a gap of `bna import all` recorded in
-      `findings.md` 1.7.
+      `findings.md` 1.7 (#1332).
     - _Requirements: 8.1_
   - [x] 15.3 A refactor: #1318 on a cities file
     - `uv run bna-bench run <pr1318-rebased> --cities <xs-us.csv>` (a CSV of the

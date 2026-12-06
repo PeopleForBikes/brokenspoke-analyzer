@@ -138,8 +138,8 @@ Within a bench run both trees run the same chain, so the comparison is sound;
 the cell only differs from `bna run`'s exports. The bench cannot pass a new
 option to the import, since it runs each tree's own `bna` and older trees lack
 it. The fix belongs to `bna import all`, giving non-US cities the default as
-`bna run` does, in its own pull request; a bench run across that fix will then
-show this one cell as `DIFFERS`, as it should.
+`bna run` does, in its own pull request (#1332); a bench run across that fix
+will then show this one cell as `DIFFERS`, as it should.
 
 **Caught by**: the spec review (reading `run_with.py` against `importer.py`),
 confirmed by acceptance 15.2 on Orange, Australia.
