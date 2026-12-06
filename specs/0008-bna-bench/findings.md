@@ -6,7 +6,7 @@ tools, and what worked. Each entry says what the rule is, how it was caught, and
 what it cost.
 
 Status: in progress, complete for tasks 1–14 and 16–19 and acceptance 15.1, 15.2
-(US and non-US cities), 15.5 and 15.6; 15.3, 15.4 and the final checkpoint are
+(US and non-US cities), 15.3, 15.5 and 15.6; 15.4 and the final checkpoint are
 open. Keep it current as the code changes.
 
 ## 1. Behavior that does not survive a naive implementation

@@ -327,10 +327,12 @@ practical. No function name starts with `_`. The quality command is `just ci`.
       (`city_speed` 30 against empty), a gap of `bna import all` recorded in
       `findings.md` 1.7.
     - _Requirements: 8.1_
-  - [ ] 15.3 A refactor: #1318 on a cities file
+  - [x] 15.3 A refactor: #1318 on a cities file
     - `uv run bna-bench run <pr1318-rebased> --cities <xs-us.csv>` (a CSV of the
       US cities of `integration/e2e-cities-XS.csv`, kept in a scratch folder,
       not committed): every city `SAME`, exit 0.
+    - Done on all six cities of `integration/e2e-cities-XS.csv`, the two non-US
+      ones included: 6 of 6 `SAME`, exit 0, in 5 min 47 s.
     - _Requirements: 5.1, 7.1, 8.3_
   - [ ] 15.4 A methodology change: #1107 on St. Louis Park, MN
     - Run:
