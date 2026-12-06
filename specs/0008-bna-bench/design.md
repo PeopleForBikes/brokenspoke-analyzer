@@ -730,8 +730,8 @@ path of pure helpers (`normalise`, `values_equal`, `setting_status`,
   2. `bna run` and the bench's chain on the same commit and city give `SAME`
      exports (the chain is faithful).
   3. #1318 rebased on `main`, on the XS corpus: `SAME`.
-  4. #1107 rebased on `main`, on St. Louis Park, MN: `DIFFERS`, localised to
-     bike infrastructure and stress columns and the scores.
+  4. #1107 rebased on `main`, on a city whose OSM data holds the tags it reads
+     (Northfield, MN): `DIFFERS`, localised to the columns the change reaches.
   5. `--runs 3` on Santa Rosa with hyperfine, then with hyperfine hidden from
      `PATH`: both reports have the same shape, the second names the built-in
      timer.

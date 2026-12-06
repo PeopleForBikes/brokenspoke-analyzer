@@ -5,9 +5,8 @@ looks like a bug unless you know it is deliberate, traps in the libraries and
 tools, and what worked. Each entry says what the rule is, how it was caught, and
 what it cost.
 
-Status: in progress, complete for tasks 1–14 and 16–19 and acceptance 15.1, 15.2
-(US and non-US cities), 15.3, 15.5 and 15.6; 15.4 and the final checkpoint are
-open. Keep it current as the code changes.
+Status: complete for every task (1–20), acceptance runs included. Keep it
+current as the code changes.
 
 ## 1. Behavior that does not survive a naive implementation
 
@@ -345,3 +344,36 @@ of reading real values:
 **Caught by**: the team's review of the first report, and the prototypes.
 
 **Cost**: one rewrite of the renderer, and a throwaway prototype script.
+
+### 3.4 Pick the acceptance city from the tags the change reads
+
+The spike proposed St. Louis Park, MN, to exercise #1107, which changes how
+`bike_infra.sql` reads `cycleway:left:oneway`, `cycleway:right:oneway` and
+`opposite_track`. The bench reported every file `SAME` (exit 0), and it was
+right: the city's OSM data holds none of those tags. Its candidate tree had run
+its own `bna`, whose `bike_infra.sql` differed from the baseline's, so a `SAME`
+there says "nothing to change here", not "the bench missed it".
+
+Filtering the state extract the bench had already cached found the cities that
+do hold them, in a minute:
+
+```bash
+osmium tags-filter -o tagged.osm.pbf <work-dir>/inputs/default/<slug>/minnesota-latest.osm.pbf \
+  'w/cycleway:left:oneway' 'w/cycleway:right:oneway' \
+  'w/cycleway:left=opposite_track' 'w/cycleway:right=opposite_track'
+osmium export -f geojsonseq -o tagged.geojsonseq tagged.osm.pbf
+```
+
+54 ways in Minnesota, mostly in Minneapolis and St. Paul (large), and 13 in
+Northfield (small), whose FIPS code is in the cached Census place file
+(`tl_2025_27_place.zip`, `2746924`). On Northfield the bench reported `DIFFERS`
+(exit 1): `ft_bike_infra` (43 rows) and `tf_bike_infra` (37) of
+`neighborhood_ways.geojson`, `functional_class` (80 rows, residential →
+tertiary, a knock-on effect of `class_adjustments.sql`, which runs right after
+`bike_infra.sql`) and the lane mileage (11.21 → 12.90); stress, block pairs and
+scores unchanged.
+
+**Caught by**: acceptance task 15.4.
+
+**Cost**: one run on the wrong city; a reviewer reading that `SAME` as "#1107
+changes nothing" would have been misled.

@@ -298,7 +298,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
   - Run `uv run bna-bench run --help` and check that every option of task 13.1
     is listed.
 
-- [ ] 15. Acceptance runs (manual, recorded in the pull request)
+- [x] 15. Acceptance runs (manual, recorded in the pull request)
   - Prerequisites, done by a person outside the sandbox: start the database with
     `just compose-up`; fetch #1318 and #1107 and rebase them on `main` locally
     (they are built on an older `main`, and the bench refuses a branch that does
@@ -334,17 +334,23 @@ practical. No function name starts with `_`. The quality command is `just ci`.
     - Done on all six cities of `integration/e2e-cities-XS.csv`, the two non-US
       ones included: 6 of 6 `SAME`, exit 0, in 5 min 47 s.
     - _Requirements: 5.1, 7.1, 8.3_
-  - [ ] 15.4 A methodology change: #1107 on St. Louis Park, MN
+  - [x] 15.4 A methodology change: #1107 on Northfield, MN
     - Run:
 
       ```bash
       uv run bna-bench run <pr1107-rebased> \
-        "united states" "st. louis park" minnesota 2757220
+        "united states" northfield minnesota 2746924
       ```
 
-    - The result is `DIFFERS`, localised to bike infrastructure and stress
-      columns of `neighborhood_ways.geojson`, the block pairs and the scores;
-      the exit code is 1.
+    - The result is `DIFFERS`, localised to the columns the change reaches; the
+      exit code is 1.
+    - First planned on St. Louis Park, MN, whose OSM data holds none of the tags
+      #1107 reads: every file `SAME`, exit 0, which is right (`findings.md`
+      3.4). Northfield holds 13 such ways: `DIFFERS`, exit 1, in
+      `neighborhood_ways.geojson` (`ft_bike_infra` 43 rows, `tf_bike_infra` 37,
+      and `functional_class` 80, promoted to tertiary by
+      `class_adjustments.sql`) and `mileage.csv` (lane mileage 11.21 → 12.90);
+      stress, block pairs and scores unchanged.
     - _Requirements: 3.2, 3.3, 3.4, 4.2_
   - [x] 15.5 Timing with and without hyperfine
     - Run the following, then the same again with hyperfine hidden from `PATH`:
@@ -422,7 +428,7 @@ practical. No function name starts with `_`. The quality command is `just ci`.
     `test_main.py`.
   - _Requirements: 1.7, 3.2, 8.6_
 
-- [ ] 20. Final checkpoint
+- [x] 20. Final checkpoint
   - Run `just ci` before committing.
   - Paste the acceptance reports (15.1–15.5) into the pull request description.
 
