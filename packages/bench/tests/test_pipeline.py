@@ -76,9 +76,9 @@ def bna_of(tmp_path: pathlib.Path, name: str) -> pathlib.Path:
 
 def options(tmp_path: pathlib.Path, **kwargs: object) -> pipeline.AnalysisOptions:
     """Build analysis options."""
+    del tmp_path
     return pipeline.AnalysisOptions(
         database_url=URL,
-        cache_dir=tmp_path / "cache",
         **kwargs,  # ty: ignore[invalid-argument-type]
     )
 
@@ -99,9 +99,10 @@ def analyse(
 
 
 def test_prepare_us_city(tmp_path: pathlib.Path, recorder: Recorder) -> None:
-    """Ensure prepare runs once in the tree, with the cache in the work dir."""
-    data_dir = tmp_path / "run" / US.slug / "data"
+    """Ensure prepare runs in the tree, into the shared inputs, with bna's cache."""
     opts = options(tmp_path, lodes_year=2022, worldpop_year=2020)
+    data_dir = pipeline.shared_data_dir(tmp_path / "work", opts)
+    assert data_dir == tmp_path / "work" / "inputs" / "lodes-2022_worldpop-2020"
     log = tmp_path / "prepare.log"
     assert pipeline.prepare(bna_of(tmp_path, "base"), US, data_dir, opts, log) == 0
     [call] = recorder.calls
@@ -109,8 +110,6 @@ def test_prepare_us_city(tmp_path: pathlib.Path, recorder: Recorder) -> None:
         "prepare",
         "--data-dir",
         str(data_dir),
-        "--cache-dir",
-        str(tmp_path / "cache"),
         "--lodes-year",
         "2022",
         "--worldpop-year",
@@ -122,7 +121,30 @@ def test_prepare_us_city(tmp_path: pathlib.Path, recorder: Recorder) -> None:
     ]
     assert call.cwd == tmp_path / "trees" / "base"
     assert call.log == log
-    assert (tmp_path / "cache").is_dir()
+
+
+def test_shared_data_dir_by_input_years(tmp_path: pathlib.Path) -> None:
+    """Ensure runs with the same years share inputs, and other years do not."""
+    work_dir = tmp_path / "work"
+    default = pipeline.shared_data_dir(work_dir, options(tmp_path))
+    parts = options(tmp_path, with_parts=("features",))
+    assert pipeline.shared_data_dir(work_dir, parts) == default
+    assert default == work_dir / "inputs" / "default"
+    assert pipeline.shared_data_dir(
+        work_dir, options(tmp_path, worldpop_year=2020)
+    ) == (work_dir / "inputs" / "worldpop-2020")
+
+
+def test_usa_reads_the_folder_prepare_fills(
+    tmp_path: pathlib.Path, recorder: Recorder
+) -> None:
+    """Ensure ``usa`` reads the ``united-states`` folder that prepare writes."""
+    city = make_city("usa", "santa rosa", "new mexico", "3570670")
+    assert city == US
+    analyse(tmp_path, "base", city, options(tmp_path))
+    imports = recorder.calls[1].args
+    assert imports[4].endswith("/santa-rosa-new-mexico-united-states")
+    assert imports[5] == "united states"
 
 
 @pytest.mark.parametrize(

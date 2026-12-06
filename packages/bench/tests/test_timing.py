@@ -81,7 +81,8 @@ def trees(tmp_path: pathlib.Path) -> dict[str, pathlib.Path]:
 
 def options(tmp_path: pathlib.Path) -> pipeline.AnalysisOptions:
     """Build the analysis options."""
-    return pipeline.AnalysisOptions(database_url=URL, cache_dir=tmp_path / "cache")
+    del tmp_path
+    return pipeline.AnalysisOptions(database_url=URL)
 
 
 def time_city(
@@ -96,6 +97,7 @@ def time_city(
         trees(tmp_path),
         CITY,
         tmp_path / "run" / CITY.slug,
+        tmp_path / "inputs" / "default",
         options(tmp_path),
         timer=timer,
         runs=runs,
@@ -140,7 +142,7 @@ def test_perf_counter_protocol(tmp_path: pathlib.Path, recorder: Recorder) -> No
     """Ensure preparation, warm-up and timed runs, in both orders."""
     timings = time_city(tmp_path, timing.PerfCounterTimer(), runs=2)
     bna = {side: str(path) for side, path in trees(tmp_path).items()}
-    data = str(tmp_path / "run" / CITY.slug / "data" / CITY.slug)
+    data = str(tmp_path / "inputs" / "default" / CITY.slug)
     positional = ["united states", "santa rosa", "new mexico"]
 
     def per_tree(side: str) -> list[tuple[str, Sequence[str] | str]]:

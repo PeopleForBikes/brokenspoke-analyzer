@@ -318,6 +318,7 @@ def time_city(
     trees: Mapping[str, pathlib.Path],
     city: City,
     city_dir: pathlib.Path,
+    data_dir: pathlib.Path,
     options: pipeline.AnalysisOptions,
     *,
     timer: HyperfineTimer | PerfCounterTimer,
@@ -331,7 +332,8 @@ def time_city(
         trees: the ``bna`` executable of the ``baseline`` and the
             ``candidate``.
         city: the city.
-        city_dir: the city's folder in the run (``data/`` and logs).
+        city_dir: the city's folder in the run (logs and exports).
+        data_dir: the data folder of the prepared inputs.
         options: the analysis options.
         timer: the timer.
         runs: the number of timed runs per tree and per order.
@@ -343,7 +345,6 @@ def time_city(
     Raises:
         TimingError: a preparation or a run failed.
     """
-    data_dir = city_dir / "data"
     timings = []
     for order, sides in ORDERS:
         seconds: dict[str, list[float]] = {}

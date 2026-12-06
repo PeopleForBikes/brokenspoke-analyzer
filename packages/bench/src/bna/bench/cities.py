@@ -5,6 +5,7 @@ import dataclasses
 lazy import pathlib
 
 from bna.lib import constant
+lazy from bna.lib import utils
 lazy from bna.lib.core import analysis
 
 REQUIRED_COLUMNS = ("country", "region", "city", "fips_code")
@@ -82,7 +83,9 @@ def make_city(
     """
     Build a city from command line values.
 
-    An empty region falls back to the country, as in ``bna-batch``.
+    The country is normalised as ``bna prepare`` does (``usa`` and ``us`` become
+    ``united states``), so that the city's slug matches the folder ``bna prepare``
+    fills; an empty region falls back to the country, as in ``bna-batch``.
 
     Parameters:
         country: the country.
@@ -96,7 +99,10 @@ def make_city(
     Examples:
         >>> make_city("spain", "valencia")
         City(country='spain', city='valencia', region='spain', fips_code='0')
+        >>> make_city("usa", "santa rosa", "new mexico", "3570670").slug
+        'santa-rosa-new-mexico-united-states'
     """
+    country = utils.normalize_country_name(country)
     return City(
         country=country,
         city=city,

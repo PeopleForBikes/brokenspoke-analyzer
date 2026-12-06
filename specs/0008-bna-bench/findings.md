@@ -5,8 +5,9 @@ looks like a bug unless you know it is deliberate, traps in the libraries and
 tools, and what worked. Each entry says what the rule is, how it was caught, and
 what it cost.
 
-Status: in progress, complete for tasks 1–14 and acceptance 15.1, 15.2, 15.5 and
-15.6; keep it current as the code changes.
+Status: in progress, complete for tasks 1–14 and 16–19 and acceptance 15.1, 15.2
+(US and non-US cities), 15.5 and 15.6; 15.3, 15.4 and the final checkpoint are
+open. Keep it current as the code changes.
 
 ## 1. Behavior that does not survive a naive implementation
 
@@ -45,25 +46,35 @@ guarantees that a key is unique. Indexing by key would silently keep the last
 row of each duplicate and hide the others. `index_by_key` (`compare.py:272`)
 returns `None` when a key repeats, and `compare_file` then compares the rows as
 multisets, which still finds every difference but without per-column examples.
+The same happens for a file with no rule and for one whose key column is missing
+on one side. The spec review noted that Requirements 3.2 and 3.3 asked for a
+per-column breakdown of every `DIFFERS` file; the team amended them
+(2026-12-06): `FileComparison.unkeyed` records why the rows had no key, and the
+report says "Compared as a multiset (reason): rows are matched whole, so the
+changes are not broken down by column."
 
 **Caught by**: `test_duplicate_keys_fall_back_to_multiset`.
 
 **Cost**: without it, any change in a duplicated row is invisible.
 
-### 1.4 `bna prepare` gets a cache folder inside the work directory
+### 1.4 `bna prepare` uses `bna`'s own download cache
 
-By default `bna prepare` caches its downloads in its own user cache folder
-(`bna.lib.file_utils.get_user_cache_dir`), outside the bench's work directory,
-which Requirement 10.3 forbids. `pipeline.prepare_command` passes
-`--cache-dir <work-dir>/cache` (`packages/bench/src/bna/bench/pipeline.py`), and
-`pipeline.prepare` creates it first, since the option requires an existing
-folder. The cache is shared by every run of the bench, so `bna-bench clean` also
-empties it, and the first run after a clean downloads everything again.
+`bna prepare` caches its downloads in `bna`'s user cache folder
+(`bna.lib.file_utils.get_user_cache_dir`,
+`~/Library/Caches/brokenspoke-analyzer` on macOS). The first version passed
+`--cache-dir <work-dir>/cache` to keep every write inside the work directory, as
+Requirement 10.3 then demanded; but that cache duplicated the one `bna` already
+keeps (322 MB for Santa Rosa), and `bna-bench clean` emptied it, so the next run
+downloaded everything again. The team chose to reuse cached data wherever
+possible instead (2026-12-06): Requirement 10.3 now allows the caches of `bna`
+and `uv`, and the new 10.7 asks for their reuse. `pipeline.prepare_command`
+(`packages/bench/src/bna/bench/pipeline.py`) no longer passes `--cache-dir`, and
+`clean` leaves `bna`'s and `uv`'s caches alone.
 
-**Caught by**: reading `bna prepare --help` while writing the pipeline; the
-design did not mention the cache.
+**Caught by**: reading `bna prepare --help` while writing the pipeline; then the
+spec review, which noticed that `uv sync` already wrote to `uv`'s cache.
 
-**Cost**: none; without it, every run would write to the user's own `bna` cache.
+**Cost**: one full re-download after every `clean` in the first version.
 
 ### 1.5 Bench exports only compare with exports made on the same inputs
 
@@ -86,17 +97,68 @@ with one made elsewhere with `bna-bench compare`.
 **Cost**: one false alarm; a reviewer comparing exports of different dates would
 see the same.
 
-### 1.6 Each run keeps its own copy of the inputs
+### 1.6 A city's prepared inputs are kept once, not once per run
 
-`bna prepare` writes the city's prepared inputs into the run's `data/` folder:
-514 MB for Santa Rosa (XS), next to 322 MB of shared download cache and 813 MB
-for one tree. Runs accumulate until `bna-bench clean`. The first run of a city
-after a clean took 7 min 48 s, of which about 7 min downloading into the empty
-cache; the tree took 2 s (uv reuses its own cache) and each analysis about 22 s.
+`bna prepare` writes the city's prepared inputs into its data folder: 514 MB for
+Santa Rosa (XS), mostly copies of cached downloads (the state's OSM extract, the
+census blocks, the LODES file). The first version prepared into each run's
+folder, so three runs of one city held 1.5 GB of identical inputs. The data
+folder is now `<work-dir>/inputs/<years>` (`pipeline.shared_data_dir`), shared
+by every run with the same `--lodes-year` and `--worldpop-year`; a run folder
+keeps only its exports and logs (about 5 MB per city). `bna prepare` copies a
+file only when the data folder lacks it
+(`bna.lib.datastore.BNADataStore.copy_to_store`), so a later run copies nothing
+and a prepare that failed half-way is completed by the next one.
 
-**Caught by**: acceptance task 15.1, from the file timestamps of the run folder.
+The inputs are therefore as old as the first run that prepared them, as with
+`bna`'s own `./data`: `bna-bench clean` (or another `--work-dir`) prepares fresh
+ones. The first run of a city after a clean took 7 min 48 s, of which about 7
+min downloading; the tree took 2 s (uv reuses its own cache) and each analysis
+about 22 s.
 
-**Cost**: disk space; noted for the documentation page that comes later.
+**Caught by**: acceptance task 15.1, from the file timestamps and sizes of the
+run folders; the team asked for cached data to be reused.
+
+**Cost**: 514 MB per run and city, until the change.
+
+### 1.7 For non-US cities, `bna import all` leaves the city speed limit empty
+
+For a non-US city, `bna run` sets the city speed limit to
+`DEFAULT_CITY_SPEED_LIMIT` (30) and passes it to the import
+(`packages/cli/src/bna/cli/run_with.py`, `city_speed_limit_override`).
+`bna import all`, which the bench runs, has no such option
+(`packages/cli/src/bna/cli/importer.py`), so the import looks the city up in the
+US city speed limits and finds nothing. Repeating acceptance 15.2 on Orange,
+Australia, with `bna run` given a copy of the bench's inputs: 21 of 22 files and
+every score `SAME`; `residential_speed_limit.csv` differs in one cell,
+`city_speed` 30 for `bna run` and empty for the bench. The ways' stress is
+unaffected, because `bna prepare` already wrote the speed limit into the non-US
+inputs (`analysis.change_speed_limit`).
+
+Within a bench run both trees run the same chain, so the comparison is sound;
+the cell only differs from `bna run`'s exports. The bench cannot pass a new
+option to the import, since it runs each tree's own `bna` and older trees lack
+it. The fix belongs to `bna import all`, giving non-US cities the default as
+`bna run` does, in its own pull request; a bench run across that fix will then
+show this one cell as `DIFFERS`, as it should.
+
+**Caught by**: the spec review (reading `run_with.py` against `importer.py`),
+confirmed by acceptance 15.2 on Orange, Australia.
+
+**Cost**: none in the bench; one cell of `bna run` parity for non-US cities.
+
+### 1.8 Nothing to compare is a failure, not "no change"
+
+A `bna export local-custom` that exits 0 but writes no file would leave two
+empty export folders, and an empty comparison reads as `SAME`: the run would
+have exited 0 with "The candidate changed no result". `runner.run_city` now
+records such a city as failed, naming both logs, and `bna-bench compare` stops
+with exit code 2 when neither folder holds a CSV or GeoJSON file (Requirements
+1.7 and 8.6).
+
+**Caught by**: the spec review.
+
+**Cost**: none; a silent false `SAME` before the fix.
 
 ## 2. Library and tooling traps
 
@@ -195,6 +257,22 @@ folder named `data`.
 **Caught by**: reviewing the untracked files before the first commit.
 
 **Cost**: none, caught before committing.
+
+### 2.6 A relative executable is looked up from the subprocess's `cwd`
+
+`subprocess` looks up a relative program path from the `cwd` it is given, not
+from the caller's working directory. With `--work-dir relative`, each tree's
+`bna` (`relative/trees/<sha>/.venv/bin/bna`) was started with the tree as `cwd`,
+so it was not found and every city failed with exit code 127; the data and
+export paths would have pointed inside the tree as well. `runner.preflight`
+(`packages/bench/src/bna/bench/runner.py`) now makes the work directory
+absolute, and `--work-dir` has `resolve_path=True`.
+
+**Caught by**: the spec review, which reproduced the `OSError` in a scratch
+folder.
+
+**Cost**: none in a real run (the default work directory is absolute); any
+relative `--work-dir` would have failed every city.
 
 ## 3. Method — what actually worked
 

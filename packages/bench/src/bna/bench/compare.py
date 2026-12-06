@@ -122,6 +122,8 @@ def load_geojson(path: pathlib.Path) -> list[dict[str, object]]:
         if not isinstance(feature, dict):
             raise ParseError(f"{path.name}: a feature is not an object")
         properties = feature.get("properties") or {}
+        if not isinstance(properties, dict):
+            raise ParseError(f"{path.name}: a feature's properties are not an object")
         rows.append({**properties, GEOMETRY_COLUMN: feature.get("geometry")})
     return rows
 
@@ -324,11 +326,13 @@ def compare_file(
         c for c in columns_candidate if c not in columns_baseline
     )
 
-    has_key = bool(rule.key) and all(k in common for k in rule.key)
+    missing_keys = [k for k in rule.key if k not in common]
+    has_key = bool(rule.key) and not missing_keys
     index_baseline = index_by_key(baseline, rule.key) if has_key else None
     index_candidate = index_by_key(candidate, rule.key) if has_key else None
     changed: Counter[str] = Counter()
     examples: dict[str, CellExample] = {}
+    unkeyed = None
     if index_baseline is not None and index_candidate is not None:
         keys_baseline = set(index_baseline)
         keys_candidate = set(index_candidate)
@@ -351,6 +355,12 @@ def compare_file(
                         ),
                     )
     else:
+        if not rule.key:
+            unkeyed = "the file has no natural key"
+        elif missing_keys:
+            unkeyed = f"the key column {', '.join(missing_keys)} is not on both sides"
+        else:
+            unkeyed = f"the key {', '.join(rule.key)} is not unique"
         only_baseline, only_candidate = compare_multisets(
             baseline, candidate, common, rule, tolerance
         )
@@ -373,6 +383,7 @@ def compare_file(
         columns_only_candidate=only_columns_candidate,
         changed_cells=dict(changed),
         examples=examples,
+        unkeyed=unkeyed,
     )
 
 
@@ -455,6 +466,37 @@ def compare_scores(
     return tuple(changes)
 
 
+def missing_file(
+    name: str,
+    baseline: pathlib.Path,
+    candidate: pathlib.Path,
+    names_baseline: set[str],
+) -> FileComparison:
+    """
+    Report a file found in one folder only, with its rows on that side.
+
+    Parameters:
+        name: the file name.
+        baseline: the baseline export folder.
+        candidate: the candidate export folder.
+        names_baseline: the files of the baseline folder.
+
+    Returns:
+        A ``MISSING`` comparison, or ``ERROR`` if the file cannot be read.
+    """
+    side = "baseline" if name in names_baseline else "candidate"
+    try:
+        count = len(load_rows((baseline if side == "baseline" else candidate) / name))
+    except ParseError as e:
+        return FileComparison(name=name, verdict=Verdict.ERROR, error=str(e))
+    return FileComparison(
+        name=name,
+        verdict=Verdict.MISSING,
+        rows=(count, 0) if side == "baseline" else (0, count),
+        only_in=side,
+    )
+
+
 def compare_folders(
     baseline: pathlib.Path,
     candidate: pathlib.Path,
@@ -482,13 +524,7 @@ def compare_folders(
     loaded: dict[str, tuple[Sequence[Row], Sequence[Row]]] = {}
     for name in compared:
         if name not in names_candidate or name not in names_baseline:
-            files.append(
-                FileComparison(
-                    name=name,
-                    verdict=Verdict.MISSING,
-                    only_in="baseline" if name in names_baseline else "candidate",
-                )
-            )
+            files.append(missing_file(name, baseline, candidate, names_baseline))
             continue
         try:
             rows_baseline = load_rows(baseline / name)

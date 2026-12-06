@@ -99,6 +99,8 @@ know whether two runs produced the same results, whatever produced them.
    stop with an error naming the folder.
 6. IF a file cannot be parsed as CSV or GeoJSON, THEN the system SHALL report
    that file as an error, naming it, and go on with the other files.
+7. IF neither folder holds a CSV or GeoJSON file, THEN the system SHALL stop
+   with an error, exit code 2, rather than report that nothing changed.
 
 ### Requirement 2: Ignore the differences that are not results
 
@@ -135,7 +137,11 @@ judge whether the change is the intended one.
 1. For each file, the system SHALL report the number of rows on each side.
 2. For each `DIFFERS` file, the system SHALL report the number of rows found
    only in the baseline, the number found only in the candidate, the columns
-   found only on one side, and the number of changed cells per column.
+   found only on one side, and, for a file whose rows are matched by key, the
+   number of changed cells per column. WHERE a file's rows cannot be matched by
+   key (no natural key, a key column missing on one side, or a key that is not
+   unique), the system SHALL compare them as multisets and say so, with the
+   reason, instead of breaking the changes down by column.
 3. For each column with changed cells, the system SHALL give one example: the
    row's key, the baseline value and the candidate value.
 4. WHEN both folders contain `neighborhood_overall_scores.csv`, the system SHALL
@@ -225,7 +231,8 @@ and nothing else differs.
 2. WHEN a user passes one city as `<country> <city> [region] [fips_code]`, as
    for `bna run`, the system SHALL use that city alone.
 3. The system SHALL prepare each city's inputs once, in a data directory shared
-   by both trees, and run both trees on those same inputs.
+   by both trees, and run both trees on those same inputs. Later runs with the
+   same input options SHALL reuse that directory (Requirement 10.7).
 4. WHERE the user passes `--lodes-year`, `--worldpop-year` or `--with-parts`,
    the system SHALL apply the same values to both trees.
 5. IF neither a cities file nor a city is given, or both are, THEN the system
@@ -255,6 +262,8 @@ corpus and compare their exports, so that the pull request carries the evidence.
    and exit with code 2.
 5. The system SHALL keep each run's exports, logs and reports in its own folder
    of the work directory, named after the date, time and both commits.
+6. IF neither tree exported a CSV or GeoJSON file for a city, THEN the system
+   SHALL record that city as failed, naming both logs, rather than as `SAME`.
 
 ### Requirement 9: Time both refs (optional)
 
@@ -299,8 +308,10 @@ Docker.
 2. IF `DATABASE_URL` is not set, or the database cannot be reached, THEN the
    system SHALL stop with an error that suggests starting it with
    `just compose-up`, before creating any tree.
-3. The system SHALL write only inside the work directory and the git metadata of
-   the worktrees it creates, apart from the database it is given.
+3. The system SHALL write only inside the work directory, the git metadata of
+   the worktrees it creates, and the caches the tools it runs already keep
+   (`bna`'s download cache and `uv`'s package cache), apart from the database it
+   is given.
 4. Before the first analysis run, the system SHALL configure the database with
    `bna configure custom`, using the cores given with `--db-cores` (default 4),
    the memory in MB given with `--db-memory` (default 4096), and the user of
@@ -311,6 +322,11 @@ Docker.
    `bna configure custom` wrote (not reloaded, or waiting for a restart), THEN
    the system SHALL show a warning in the report naming each such setting, its
    value in effect and the value written, and SHALL go on.
+7. The system SHALL reuse cached data wherever it can, so that runs do not fill
+   the disk: downloads come from `bna`'s own download cache and packages from
+   `uv`'s cache, both shared with the user's other work, and a city's prepared
+   inputs are kept in the work directory and reused by every later run with the
+   same input options, until `bna-bench clean` removes them.
 
 ### Requirement 11: A workspace member like the others
 

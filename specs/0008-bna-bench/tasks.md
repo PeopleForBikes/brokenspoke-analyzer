@@ -222,16 +222,17 @@ practical. No function name starts with `_`. The quality command is `just ci`.
   - Create `packages/bench/src/bna/bench/pipeline.py`: `AnalysisOptions`
     (`lodes_year`, `worldpop_year`, `with_parts`), the command builders
     (`reset_command`, `import_command`, `compute_command`, `export_command`),
-    `prepare` (`bna prepare --data-dir <city>/data …`, once per city, with the
-    baseline tree) and `analyse` (`configure reset`, `import all`, `compute`,
-    `export local-custom` in one tree, stopping at the first failure). Every
-    call runs in the tree, with `DATABASE_URL` set, logging to the city's
-    `prepare.log`, `baseline.log` or `candidate.log`.
+    `prepare` (`bna prepare --data-dir <work-dir>/inputs/<years> …`, once per
+    city, with the baseline tree, reused by later runs since task 18) and
+    `analyse` (`configure reset`, `import all`, `compute`, `export local-custom`
+    in one tree, stopping at the first failure). Every call runs in the tree,
+    with `DATABASE_URL` set, logging to the city's `prepare.log`, `baseline.log`
+    or `candidate.log`.
   - Create `packages/bench/tests/test_pipeline.py` with `process.run` mocked:
     the command lines for a US city, a non-US city and a city with spaces and
     accents; the same options passed to both trees; `--with-parts` only on
     `compute`; `analyse` stopping at a failing stage and returning its exit
-    code; both trees given the same `data/` folder (Correctness Property 8).
+    code; both trees given the same inputs folder (Correctness Property 8).
   - _Requirements: 7.3, 7.4, 8.1, 10.1_
 
 - [x] 12. Time the runs
@@ -315,11 +316,16 @@ practical. No function name starts with `_`. The quality command is `just ci`.
     - _Requirements: 2.8, 4.1, 8.2_
   - [x] 15.2 The chain is faithful to `bna run`
     - Run `bna run` on Santa Rosa from the repository with
-      `--data-dir <a copy of the run's data/ folder>`, so that it reads the
+      `--data-dir <a copy of <work-dir>/inputs/default>`, so that it reads the
       bench's inputs, then
       `uv run bna-bench compare <bna-run-export> <bench-baseline-export>`:
       `SAME`. (Without it, `bna run` reads `./data`, whose extracts may be
-      older: see `findings.md` 1.5.)
+      older: see `findings.md` 1.5.) Repeat on one non-US city of
+      `integration/e2e-cities-XS.csv`, since `bna run` passes a city speed limit
+      to the import for non-US cities and `bna import all` does not. Done on
+      Orange, Australia: every file `SAME` but `residential_speed_limit.csv`
+      (`city_speed` 30 against empty), a gap of `bna import all` recorded in
+      `findings.md` 1.7.
     - _Requirements: 8.1_
   - [ ] 15.3 A refactor: #1318 on a cities file
     - `uv run bna-bench run <pr1318-rebased> --cities <xs-us.csv>` (a CSV of the
@@ -382,7 +388,39 @@ practical. No function name starts with `_`. The quality command is `just ci`.
   - _Requirements: 1.2, 3.1, 3.2, 3.3, 3.4, 3.5, 7.7, 8.3, 9.6, 9.10, 10.5,
     10.6_
 
-- [ ] 18. Final checkpoint
+- [x] 18. Fix the spec review's findings, and reuse cached data
+  - In `packages/bench/src/bna/bench/runner.py` and
+    `packages/bench/src/bna/bench/main.py`, make the work directory absolute.
+  - In `packages/bench/src/bna/bench/compare.py`, give a `MISSING` file the rows
+    of the side that has it (`ERROR` when it cannot be read), and report a
+    feature whose properties are not an object as `ERROR`.
+  - In `packages/bench/src/bna/bench/cities.py`, normalise the country as
+    `bna prepare` does (`usa`, `us`).
+  - In `packages/bench/src/bna/bench/trees.py`, turn a folder that cannot be
+    deleted into a `TreeError`.
+  - In `packages/bench/src/bna/bench/report.py`, count the cities in every
+    headline, use `rules.NOT_COMPARED_SUFFIXES`, and name the inputs folder.
+  - In `packages/bench/src/bna/bench/pipeline.py`, drop `--cache-dir` so that
+    `bna prepare` uses `bna`'s own download cache, and prepare into
+    `<work-dir>/inputs/<years>` (`shared_data_dir`), reused by later runs;
+    `packages/bench/src/bna/bench/timing.py` reads the same folder, and
+    `trees.WORK_DIR_ENTRIES` lists `inputs` instead of `cache`.
+  - Tests for each fix in `packages/bench/tests/`.
+  - _Requirements: 3.1, 6.5, 7.2, 7.3, 1.6, 6.7, 8.3, 10.3, 10.7_
+
+- [x] 19. Close the review's open points
+  - In `packages/bench/src/bna/bench/compare.py`, record in
+    `FileComparison.unkeyed` why a file's rows were compared as multisets, and
+    in `packages/bench/src/bna/bench/report.py`, say so in its section.
+  - In `packages/bench/src/bna/bench/runner.py`, record a city whose trees
+    exported no CSV or GeoJSON file as failed; in
+    `packages/bench/src/bna/bench/main.py`, stop `compare` with exit code 2 when
+    neither folder holds one.
+  - Tests in `packages/bench/tests/test_compare.py`, `test_report.py` and
+    `test_main.py`.
+  - _Requirements: 1.7, 3.2, 8.6_
+
+- [ ] 20. Final checkpoint
   - Run `just ci` before committing.
   - Paste the acceptance reports (15.1–15.5) into the pull request description.
 

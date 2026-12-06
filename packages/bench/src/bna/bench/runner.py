@@ -66,7 +66,8 @@ class Request:
         with_parts: the parts of the analysis to compute.
         db_cores: the cores to configure the database for.
         db_memory: the memory to configure the database for, in MB.
-        work_dir: the work directory; the user cache folder when ``None``.
+        work_dir: the work directory; the user cache folder when ``None``. A
+            relative path is resolved against the current directory.
         database_url: the database URL.
     """
 
@@ -171,7 +172,8 @@ def preflight(request: Request, cwd: pathlib.Path | None = None) -> Plan:
     candidate = trees.resolve(request.candidate, repo)
     trees.check_ancestor(baseline, candidate, repo)
     corpus_ = corpus(request)
-    work_dir = request.work_dir or workdir.default_work_dir()
+    # Absolute, since every command runs from a tree or the repository.
+    work_dir = (request.work_dir or workdir.default_work_dir()).expanduser().resolve()
     workdir.check_outside(work_dir, repo)
     database.check_reachable(request.database_url)
     if shutil.which("uv") is None:
@@ -209,7 +211,7 @@ def run_city(
         The city's result; a failure is recorded, never raised.
     """
     city_dir = run_dir / city.slug
-    data_dir = city_dir / "data"
+    data_dir = pipeline.shared_data_dir(plan.work_dir, options)
     log = city_dir / "prepare.log"
     code = pipeline.prepare(bna["baseline"], city, data_dir, options, log)
     if code != 0:
@@ -229,6 +231,15 @@ def run_city(
     comparison = compare.compare_folders(
         city_dir / "baseline", city_dir / "candidate", plan.request.tolerance
     )
+    if not comparison.files:
+        # An export that exits 0 but writes nothing must not read as SAME.
+        return report.CityResult(
+            city=city,
+            failure=(
+                "neither tree exported a CSV or GeoJSON file; see "
+                f"{city_dir / 'baseline.log'} and {city_dir / 'candidate.log'}"
+            ),
+        )
     if plan.timer is None:
         return report.CityResult(city=city, comparison=comparison)
     try:
@@ -236,6 +247,7 @@ def run_city(
             bna,
             city,
             city_dir,
+            data_dir,
             options,
             timer=plan.timer,
             runs=plan.request.runs,
@@ -279,7 +291,6 @@ def execute(plan: Plan, progress: Callable[[str], None]) -> report.RunReport:
     settings = database.settings_snapshot(plan.database_url)
     options = pipeline.AnalysisOptions(
         database_url=plan.database_url,
-        cache_dir=plan.work_dir / "cache",
         lodes_year=request.lodes_year,
         worldpop_year=request.worldpop_year,
         with_parts=request.with_parts,
@@ -307,6 +318,7 @@ def execute(plan: Plan, progress: Callable[[str], None]) -> report.RunReport:
         settings=settings,
         warnings=(plan.timer.warning,) if plan.timer and plan.timer.warning else (),
         cities=tuple(results),
+        inputs_dir=str(pipeline.shared_data_dir(plan.work_dir, options)),
     )
     (run_dir / "report.md").write_text(report.render_markdown(value), encoding="utf-8")
     (run_dir / "report.json").write_text(report.to_json(value), encoding="utf-8")

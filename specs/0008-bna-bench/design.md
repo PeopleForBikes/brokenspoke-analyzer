@@ -15,12 +15,13 @@ parity later.
 candidate refs, checks that the candidate contains the baseline, and builds each
 commit in its own detached `git worktree` with its own virtual environment, in a
 work directory outside the repository. For each city, it prepares the inputs
-once with the baseline tree, runs `bna import all`, `bna compute` and
-`bna export local-custom` in each tree, and compares the two exports. When
-`--runs` is 2 or more, it then times each tree in both orders, with hyperfine
-when it is installed and with `time.perf_counter` otherwise, under the same
-protocol. The report records the refs, cities, verdicts, timings and the
-database settings in effect, on standard output (rendered with Rich on a
+once with the baseline tree (into a folder of the work directory that later runs
+reuse, with downloads from `bna`'s own cache), runs `bna import all`,
+`bna compute` and `bna export local-custom` in each tree, and compares the two
+exports. When `--runs` is 2 or more, it then times each tree in both orders,
+with hyperfine when it is installed and with `time.perf_counter` otherwise,
+under the same protocol. The report records the refs, cities, verdicts, timings
+and the database settings in effect, on standard output (rendered with Rich on a
 terminal, Markdown otherwise) and as Markdown and JSON files.
 
 The bench never imports the code of the trees it builds: it calls each tree's
@@ -231,10 +232,12 @@ The Markdown follows the layout the team chose among three prototypes
 
 1. **Title and headline**:
    ``# bna-bench: `<candidate>` (abc1234) vs `main` (def5678)``, then one line:
-   `✅` and "The candidate changed no result in the compared files." when the
-   exit code is 0 (Requirement 3.5), otherwise the count of cities that differ,
-   failed, failed to time, and are `SAME`, such as "💥 **1 of 3 cities
-   differs**, **1 failed**, 1 `SAME`." Warnings (hyperfine missing) follow.
+   `✅`, "The candidate changed no result in the compared files." and the count
+   of `SAME` cities ("3 of 3 cities `SAME`.") when the exit code is 0
+   (Requirement 3.5), otherwise the count of cities that differ (or "no city
+   differs"), failed, failed to time, and are `SAME`, such as "💥 **1 of 3
+   cities differs**, **1 failed**, 1 `SAME`." (Requirement 8.3). Warnings
+   (hyperfine missing) follow.
 2. **Overview**: one row per city (Requirement 8.3): verdict with its icon, the
    overall score change, the number of files that are not `SAME`, and, when
    timed, the candidate's change in each order.
@@ -255,7 +258,8 @@ The Markdown follows the layout the team chose among three prototypes
 4. **Timing**: the timer, the stage, the runs, and one row per city and order
    (mean ± σ, change); no verdict.
 5. **Run details**: both refs with their full commit hashes, the start time, the
-   options as a sentence, the tolerance and the run folder.
+   options as a sentence, the tolerance, the run folder and the shared inputs
+   folder.
 6. **Database settings**, last: they matter for the timings but are an
    environment detail, and go away with v5. A warning line counts the settings
    not in effect (and, when timed, says the timings do not reflect a tuned
@@ -291,11 +295,15 @@ def read_cities(csv_file: Path) -> list[City]   # raises CitiesError
 `read_cities` reads with `csv.DictReader`, requires `country`, `region`, `city`
 and `fips_code`, and ignores other columns (the `integration/e2e-cities-*.csv`
 files have `test_size`, `issues`, `prs`, `reason`). An empty `region` falls back
-to the country, as in `packages/batch/src/bna/batch/main.py`.
+to the country, as in `packages/batch/src/bna/batch/main.py`. `make_city`
+normalises the country with `bna.lib.utils.normalize_country_name`, as
+`bna prepare` does, so that `usa` and `us` give the `united-states` slug of the
+folder `bna prepare` fills.
 
 ### `workdir.py`: the work directory and run folders
 
 ```python
+INPUTS = "inputs"                    # the folder of the prepared inputs
 def default_work_dir() -> Path       # platformdirs.user_cache_path("bna-bench")
 def check_outside(work_dir: Path, repo_root: Path) -> None   # raises WorkDirError
 def new_run_dir(work_dir: Path, baseline: Commit, candidate: Commit,
@@ -308,18 +316,29 @@ Layout:
 <work-dir>/
 ├── trees/<sha>/                    one detached worktree per commit, with .venv/
 ├── trees/<sha>.ready               written after a successful uv sync
-├── cache/                          bna prepare's download cache (--cache-dir)
+├── inputs/<years>/<city-slug>/     prepared inputs, shared by every run with the
+│                                   same --lodes-year and --worldpop-year
+│                                   (`default` when neither is given)
 └── runs/<YYYYmmdd-HHMMSS>-<base7>-<cand7>/
     ├── report.md, report.json
     └── <city-slug>/
-        ├── data/                   inputs, prepared once (baseline tree)
         ├── baseline/, candidate/   exports (bna export local-custom)
         ├── prepare.log, baseline.log, candidate.log
         └── timing-{ab,ba}-{baseline,candidate}.json   (hyperfine only)
 ```
 
 `check_outside` resolves both paths and fails when the work directory is the
-repository root or below it (Requirement 6.6).
+repository root or below it (Requirement 6.6). `preflight` makes the work
+directory absolute first (and `--work-dir` has `resolve_path=True`): every
+command runs from a tree or the repository, where a relative path would point
+elsewhere, and a relative executable is looked up from the subprocess's own
+working directory.
+
+Downloads are not in the work directory: `bna prepare` keeps them in `bna`'s own
+user cache (`~/Library/Caches/brokenspoke-analyzer` on macOS), shared with every
+other use of `bna`, and `uv sync` uses `uv`'s cache; `clean` leaves both alone
+(Requirement 10.7). A city's prepared inputs (514 MB for Santa Rosa, mostly
+copies of cached downloads) are kept once per input options, not once per run.
 
 ### `trees.py`: refs and worktrees
 
@@ -407,21 +426,22 @@ def reset_command(bna: Path) -> list[str]
 - `prepare` runs, once per city,
 
   ```text
-  bna prepare --data-dir <city>/data --cache-dir <work-dir>/cache \
+  bna prepare --data-dir <work-dir>/inputs/<years> \
       <country> <city> <region> <fips_code>
   ```
 
   with the baseline tree, plus `--lodes-year` and `--worldpop-year` when given
-  (Requirement 7.3, 7.4). Without `--cache-dir`, `bna prepare` would cache its
-  downloads in its own user cache folder, outside the work directory
-  (Requirement 10.3); the bench's cache is shared by all its runs, so each file
-  is downloaded once.
+  (Requirement 7.3, 7.4). `shared_data_dir(work_dir, options)` names the folder.
+  `bna prepare` copies a file from its cache only when the data folder lacks it,
+  so a later run of the same city copies nothing and only repeats the cheap
+  steps (clipping the OSM extract); a prepare that failed half-way is completed
+  by the next one.
 
-- `AnalysisOptions` carries what both trees share: the database URL, the cache
-  folder, `lodes_year`, `worldpop_year` and `with_parts`.
+- `AnalysisOptions` carries what both trees share: the database URL,
+  `lodes_year`, `worldpop_year` and `with_parts`.
 - `analyse` runs, in one tree: `bna configure reset`,
-  `bna import all --data-dir <city>/data/<slug> …`,
-  `bna compute --data-dir <city>/data/<slug> … [--with-parts …]`,
+  `bna import all --data-dir <inputs>/<slug> …`,
+  `bna compute --data-dir <inputs>/<slug> … [--with-parts …]`,
   `bna export local-custom <export_dir>`. It stops at the first non-zero exit
   and returns it.
 - It does not call `bna run`: `bna run` would run `prepare` again with each
@@ -523,7 +543,9 @@ class FileComparison:
     changed_cells: Mapping[str, int] = {}        # column → count
     examples: Mapping[str, CellExample] = {}
     only_in: str | None = None                   # MISSING: "baseline" | "candidate", the side that has it
+                                                 # (rows then counts that side's rows; an unreadable one is ERROR)
     error: str | None = None
+    unkeyed: str | None = None                   # why the rows were compared as multisets
 
 @dataclass(frozen=True)
 class ScoreChange:   score_id: str; baseline: float | None; candidate: float | None
@@ -565,6 +587,7 @@ class RunReport:
     settings: tuple[Setting, ...] | None         # None: could not be read
     warnings: tuple[str, ...]
     cities: tuple[CityResult, ...]
+    inputs_dir: str = ""                         # the shared inputs folder
 ```
 
 `exit_code`: 2 if any file is `ERROR` or any city has a `failure` or a
@@ -588,7 +611,7 @@ class RunReport:
    repository are the same before and after `run` and `clean`; the bench only
    adds and removes worktrees under `<work-dir>/trees/`.
 8. **Same inputs**: within a run, each city's inputs are prepared once, and both
-   trees read the same `data/` folder.
+   trees read the same inputs folder.
 9. **Preflight before side effects**: every check of Requirements 5.4, 5.5, 7.5,
    7.6, 6.6 and 10.2 happens before the first worktree is created.
 10. **No timing verdict**: the report never contains "faster", "slower" or
@@ -599,25 +622,28 @@ class RunReport:
 
 ## Error Handling
 
-| Condition                                                    | Response                                                                   | Exit |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------- | ---- |
-| `compare`: a folder is missing or not a directory            | Error naming the folder, no report                                         | 2    |
-| `compare`: a file cannot be parsed                           | File verdict `ERROR` with the message; other files compared                | 2    |
-| `run`: a ref does not resolve                                | Error naming the ref, before any tree                                      | 2    |
-| `run`: baseline is not an ancestor of the candidate          | Error: rebase on or merge the baseline, before any tree                    | 2    |
-| `run`: no city and no `--cities`, or both                    | Error pointing to `integration/e2e-cities-*.csv`, before any tree          | 2    |
-| `run`: cities file missing or lacks a column                 | Error naming the file and the column, before any tree                      | 2    |
-| `run`: work directory inside the repository                  | Error explaining that linters would process the trees, before any tree     | 2    |
-| `run`: `DATABASE_URL` unset or database unreachable          | Error suggesting `just compose-up`, before any tree                        | 2    |
-| `run`: `uv` not on `PATH`                                    | Error, before any tree                                                     | 2    |
-| `run`: `hyperfine` not on `PATH` and `--runs` ≥ 2            | One warning; built-in timer used; the report names it                      | —    |
-| `run`: `git worktree add` or `uv sync` fails                 | Error naming the ref; no `.ready` marker, so the tree is rebuilt next time | 2    |
-| `run`: settings cannot be read                               | Warning in the report; run goes on                                         | —    |
-| `run`: a setting written differs from the one in effect      | Warning per setting (written, in effect, status); run goes on              | —    |
-| `run`: `prepare` or a stage fails for a city, on either tree | City recorded as failed with its log path; next city                       | 2    |
-| `run`: a timed run fails                                     | City's timing recorded as failed with its log path; next city              | 2    |
-| `clean`: a worktree cannot be removed                        | Error naming it; the rest of the work directory is kept                    | 2    |
-| `clean`: the folder holds files that are not the bench's     | Error naming them; nothing is removed                                      | 2    |
+| Condition                                                     | Response                                                                   | Exit |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- |
+| `compare`: a folder is missing or not a directory             | Error naming the folder, no report                                         | 2    |
+| `compare`: a file cannot be parsed                            | File verdict `ERROR` with the message; other files compared                | 2    |
+| `compare`: neither folder holds a CSV or GeoJSON file         | Error naming both folders, no report                                       | 2    |
+| `run`: neither tree exported a CSV or GeoJSON file for a city | City recorded as failed, naming both logs; next city                       | 2    |
+| `run`: a ref does not resolve                                 | Error naming the ref, before any tree                                      | 2    |
+| `run`: baseline is not an ancestor of the candidate           | Error: rebase on or merge the baseline, before any tree                    | 2    |
+| `run`: no city and no `--cities`, or both                     | Error pointing to `integration/e2e-cities-*.csv`, before any tree          | 2    |
+| `run`: cities file missing or lacks a column                  | Error naming the file and the column, before any tree                      | 2    |
+| `run`: work directory inside the repository                   | Error explaining that linters would process the trees, before any tree     | 2    |
+| `run`: `DATABASE_URL` unset or database unreachable           | Error suggesting `just compose-up`, before any tree                        | 2    |
+| `run`: `uv` not on `PATH`                                     | Error, before any tree                                                     | 2    |
+| `run`: `hyperfine` not on `PATH` and `--runs` ≥ 2             | One warning; built-in timer used; the report names it                      | —    |
+| `run`: `git worktree add` or `uv sync` fails                  | Error naming the ref; no `.ready` marker, so the tree is rebuilt next time | 2    |
+| `run`: settings cannot be read                                | Warning in the report; run goes on                                         | —    |
+| `run`: a setting written differs from the one in effect       | Warning per setting (written, in effect, status); run goes on              | —    |
+| `run`: `prepare` or a stage fails for a city, on either tree  | City recorded as failed with its log path; next city                       | 2    |
+| `run`: a timed run fails                                      | City's timing recorded as failed with its log path; next city              | 2    |
+| `clean`: a worktree cannot be removed                         | Error naming it; the rest of the work directory is kept                    | 2    |
+| `clean`: a folder cannot be deleted (permissions)             | Error naming it                                                            | 2    |
+| `clean`: the folder holds files that are not the bench's      | Error naming them; nothing is removed                                      | 2    |
 
 Errors are printed to standard error; the report, when there is one, goes to
 standard output.
@@ -708,10 +734,12 @@ path of pure helpers (`normalise`, `values_equal`, `setting_status`,
 - **Requirements at run time**: `git` (with `worktree remove`, git ≥ 2.17), `uv`
   on `PATH`, a PostgreSQL/PostGIS database at `DATABASE_URL` started by a person
   (`just compose-up`), and optionally `hyperfine` (2.0 JSON layout).
-- **Disk**: each tree is a full checkout plus a virtual environment, and each
-  run keeps its exports; `bna-bench clean` frees both. The default work
-  directory is under the user cache directory (`~/Library/Caches/bna-bench` on
-  macOS, writable in the nono sandbox).
+- **Disk**: each tree is a full checkout plus a virtual environment (813 MB),
+  each city's prepared inputs are kept once (514 MB for Santa Rosa), and each
+  run keeps only its exports and logs (about 5 MB per city); `bna-bench clean`
+  frees all three. Downloads stay in `bna`'s cache and packages in `uv`'s. The
+  default work directory is under the user cache directory
+  (`~/Library/Caches/bna-bench` on macOS, writable in the nono sandbox).
 - **Serial runs only**: two runs against the same database would reset each
   other's tables. There is no lock; the help text says to run one bench at a
   time per database (out of scope in `requirements.md`).

@@ -9,12 +9,15 @@ import dataclasses
 import pathlib
 import shutil
 
-from bna.bench import process
+from bna.bench import (
+    process,
+    workdir,
+)
 
 TREES = "trees"
 
-# What a work directory holds: the trees, the runs, and the download cache.
-WORK_DIR_ENTRIES = frozenset({TREES, "runs", "cache"})
+# What a work directory holds: the trees, the runs, and the prepared inputs.
+WORK_DIR_ENTRIES = frozenset({TREES, "runs", workdir.INPUTS})
 
 
 class TreeError(RuntimeError):
@@ -187,6 +190,9 @@ def remove_tree(
         tree: the worktree's folder.
         repo: the repository.
         log: the log file; ``None`` discards git's output.
+
+    Raises:
+        TreeError: the leftover folder cannot be deleted.
     """
     env = process.environment()
     if tree.exists():
@@ -197,7 +203,10 @@ def remove_tree(
             env=env,
         )
     if tree.exists() and tree.resolve() not in registered_worktrees(repo):
-        shutil.rmtree(tree)
+        try:
+            shutil.rmtree(tree)
+        except OSError as e:
+            raise TreeError(f"{tree} cannot be removed: {e.strerror}") from e
     process.run(["git", "worktree", "prune"], cwd=repo, log=log, env=env)
 
 
@@ -322,4 +331,7 @@ def clean(work_dir: pathlib.Path, repo: pathlib.Path) -> None:
     process.run(
         ["git", "worktree", "prune"], cwd=repo, log=None, env=process.environment()
     )
-    shutil.rmtree(work_dir)
+    try:
+        shutil.rmtree(work_dir)
+    except OSError as e:
+        raise TreeError(f"{work_dir} cannot be fully removed: {e.strerror}") from e

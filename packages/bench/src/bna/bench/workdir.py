@@ -9,6 +9,9 @@ lazy from bna.bench.trees import Commit
 
 APP_NAME = "bna-bench"
 
+# The folder of the work directory holding the prepared inputs, shared by runs.
+INPUTS = "inputs"
+
 
 class WorkDirError(ValueError):
     """The work directory cannot be used."""

@@ -9,8 +9,10 @@ import dataclasses
 import datetime
 import enum
 import json
+import pathlib
 lazy from collections.abc import Mapping
 
+from bna.bench import rules
 lazy from bna.bench.cities import City
 lazy from bna.bench.trees import Commit
 
@@ -57,6 +59,8 @@ class FileComparison:
         examples: one changed cell per column.
         only_in: for a ``MISSING`` file, the side that has it.
         error: for an ``ERROR`` file, why it could not be compared.
+        unkeyed: why the rows were compared as multisets, without a key; then
+            no change is broken down by column.
     """
 
     name: str
@@ -70,6 +74,7 @@ class FileComparison:
     examples: Mapping[str, CellExample] = dataclasses.field(default_factory=dict)
     only_in: str | None = None
     error: str | None = None
+    unkeyed: str | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -211,6 +216,7 @@ class RunReport:
         settings: the database settings, or ``None`` if they could not be read.
         warnings: warnings to show.
         cities: the result of each city.
+        inputs_dir: the data folder of the prepared inputs, shared by runs.
     """
 
     baseline: Commit
@@ -223,6 +229,7 @@ class RunReport:
     settings: tuple[Setting, ...] | None
     warnings: tuple[str, ...]
     cities: tuple[CityResult, ...]
+    inputs_dir: str = ""
 
 
 # Statement made when, and only when, the exit code is 0 (Requirement 3.5).
@@ -325,9 +332,6 @@ ICONS = {
     "ERROR": "💥",
     "FAILED": "💥",
 }
-
-# Extensions of the Shapefile parts, which duplicate the GeoJSON layers.
-SHAPEFILE_PARTS = frozenset({"cpg", "dbf", "prj", "shp", "shx"})
 
 # How a missing or empty value is shown.
 EMPTY = "(empty)"
@@ -511,6 +515,14 @@ def render_file(f: FileComparison, heading: str) -> list[str]:
     if f.verdict == Verdict.ERROR:
         return [*lines, f"Could not be compared: {f.error}", ""]
     lines += [rows_sentence(f), ""]
+    if f.unkeyed is not None:
+        lines += [
+            (
+                f"Compared as a multiset ({f.unkeyed}): rows are matched whole, "
+                "so the changes are not broken down by column."
+            ),
+            "",
+        ]
     for side, columns in (
         ("baseline", f.columns_only_baseline),
         ("candidate", f.columns_only_candidate),
@@ -581,10 +593,10 @@ def render_not_compared(names: tuple[str, ...]) -> list[str]:
     """  # noqa: E501
     if not names:
         return []
-    stems = sorted(
-        {n.rsplit(".", 1)[0] for n in names if n.rsplit(".", 1)[-1] in SHAPEFILE_PARTS}
-    )
-    others = [n for n in names if n.rsplit(".", 1)[-1] not in SHAPEFILE_PARTS]
+    paths = [pathlib.PurePath(n) for n in names]
+    shapefile = [p.suffix in rules.NOT_COMPARED_SUFFIXES for p in paths]
+    stems = sorted({p.stem for p, s in zip(paths, shapefile, strict=True) if s})
+    others = [p.name for p, s in zip(paths, shapefile, strict=True) if not s]
     parts = []
     if stems:
         listed = ", ".join(f"`{s}`" for s in stems)
@@ -700,26 +712,24 @@ def render_compare(report: CompareReport) -> list[str]:
 
 def run_headline(report: RunReport, verdicts: list[str]) -> str:
     """
-    Sum up a ``run`` report in one line.
+    Sum up a ``run`` report in one line, with the count of each verdict.
 
     Parameters:
         report: the report.
         verdicts: the verdict of each city.
 
     Returns:
-        The line.
+        The line (Requirements 3.5 and 8.3).
     """
-    if exit_code(report) == 0:
-        return f"{ICONS['SAME']} {NO_CHANGE}"
     differ = verdicts.count("DIFFERS")
     same = verdicts.count("SAME")
     failed = len(verdicts) - differ - same
     timing = sum(1 for c in report.cities if c.timing_failure)
-    parts = []
-    if differ:
-        verb = "differs" if differ == 1 else "differ"
-        cities = plural(len(verdicts), "city", "cities")
-        parts.append(f"**{differ} of {cities} {verb}**")
+    cities = plural(len(verdicts), "city", "cities")
+    if exit_code(report) == 0:
+        return f"{ICONS['SAME']} {NO_CHANGE} {same} of {cities} `SAME`."
+    verb = "differs" if differ == 1 else "differ"
+    parts = [f"**{differ} of {cities} {verb}**" if differ else "no city differs"]
     if failed:
         parts.append(f"**{failed} failed**")
     if timing:
@@ -916,6 +926,11 @@ def render_details(report: RunReport) -> list[str]:
         f"- **Options**: {options_sentence(report.options)}",
         f"- **Tolerance**: {report.tolerance:g}",
         f"- **Run folder**: `{report.run_dir}` (exports, logs, `report.json`)",
+        *(
+            [f"- **Inputs**: `{report.inputs_dir}` (reused by later runs)"]
+            if report.inputs_dir
+            else []
+        ),
         "",
     ]
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import pathlib
 import shutil
 import subprocess
 from importlib import metadata
@@ -23,7 +24,6 @@ from bna.bench import (
 )
 
 if TYPE_CHECKING:
-    import pathlib
     from collections.abc import Callable
     from unittest.mock import MagicMock
 
@@ -141,6 +141,19 @@ def test_compare_unknown_format_is_refused(tmp_path: pathlib.Path) -> None:
     assert result.exit_code == 2
 
 
+def test_compare_empty_folders_is_an_error(tmp_path: pathlib.Path) -> None:
+    """Ensure two folders with nothing to compare do not read as SAME."""
+    for side in ("a", "b"):
+        (tmp_path / side).mkdir()
+    (tmp_path / "a" / "notes.txt").write_text("x\n")
+    result = runner.invoke(
+        main.app, ["compare", str(tmp_path / "a"), str(tmp_path / "b")]
+    )
+    assert result.exit_code == 2
+    assert "holds a CSV or GeoJSON file to compare" in result.output
+    assert report.NO_CHANGE not in result.output
+
+
 def test_compare_writes_json(tmp_path: pathlib.Path) -> None:
     """Ensure ``--json`` writes the report with its exit code."""
     a = export(tmp_path / "a")
@@ -178,6 +191,7 @@ class Bench:
     fail_prepare: set[str] = dataclasses.field(default_factory=set)
     candidate_mileage: str = "1.0"
     options: list[pipeline.AnalysisOptions] = dataclasses.field(default_factory=list)
+    data_dirs: list[pathlib.Path] = dataclasses.field(default_factory=list)
 
     def invoke(self, *args: str) -> Result:
         """Run ``bna-bench run`` with the work directory and database set."""
@@ -243,10 +257,11 @@ def bench(tmp_path: pathlib.Path, mocker: MockerFixture) -> Bench:
     def prepare(
         bna: pathlib.Path,  # noqa: ARG001
         city: cities.City,
-        data_dir: pathlib.Path,  # noqa: ARG001
+        data_dir: pathlib.Path,
         options: pipeline.AnalysisOptions,
         log: pathlib.Path,  # noqa: ARG001
     ) -> int:
+        state.data_dirs.append(data_dir)
         state.prepared.append(city.city)
         state.options.append(options)
         return 3 if city.city in state.fail_prepare else 0
@@ -394,6 +409,79 @@ def test_run_format_rich_keeps_report_md_markdown(bench: Bench) -> None:
     assert "| --- |" in markdown
 
 
+def test_runs_share_the_prepared_inputs(bench: Bench) -> None:
+    """Ensure every run prepares into one inputs folder, named in the report."""
+    for i in range(2):
+        result = bench.invoke("feature", "spain", "valencia")
+        assert result.exit_code == 0, result.output
+        # Both runs start in the same second: keep the first folder aside.
+        for run_dir in bench.run_dirs():
+            if not run_dir.name.endswith("-first"):
+                run_dir.rename(run_dir.with_name(f"{run_dir.name}-{i}-first"))
+    inputs = bench.work_dir / "inputs" / "default"
+    assert bench.data_dirs == [inputs, inputs]
+    assert f"- **Inputs**: `{inputs}`" in result.output
+    assert json.loads((bench.run_dirs()[-1] / "report.json").read_text())[
+        "inputs_dir"
+    ] == str(inputs)
+
+
+def test_run_empty_exports_fail_the_city(bench: Bench, mocker: MockerFixture) -> None:
+    """Ensure a city whose trees export nothing is a failure, not SAME."""
+
+    def analyse_nothing(
+        bna: pathlib.Path,  # noqa: ARG001
+        city: cities.City,  # noqa: ARG001
+        data_dir: pathlib.Path,  # noqa: ARG001
+        export_dir: pathlib.Path,
+        options: pipeline.AnalysisOptions,  # noqa: ARG001
+        log: pathlib.Path,  # noqa: ARG001
+    ) -> int:
+        export_dir.mkdir(parents=True)
+        return 0
+
+    mocker.patch.object(pipeline, "analyse", side_effect=analyse_nothing)
+    result = bench.invoke("feature", "spain", "valencia")
+    assert result.exit_code == 2, result.output
+    assert "neither tree exported a CSV or GeoJSON file" in result.output
+    assert "valencia, spain, spain: FAILED" in result.output
+    assert report.NO_CHANGE not in result.output
+
+
+def test_run_relative_work_dir_is_made_absolute(
+    bench: Bench, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ensure a relative work directory still reaches every tree and run."""
+    monkeypatch.chdir(tmp_path)
+    result = runner.invoke(
+        main.app,
+        ["run", "feature", "spain", "valencia", "--work-dir", "relative"],
+        env={"DATABASE_URL": "postgresql://postgres@localhost/postgres"},
+    )
+    assert result.exit_code == 0, result.output
+    work_dirs = {call.args[1] for call in bench.ensure_tree.call_args_list}
+    assert work_dirs == {tmp_path / "relative"}
+    assert bench.data_dirs == [tmp_path / "relative" / "inputs" / "default"]
+
+
+def test_preflight_makes_the_work_dir_absolute(
+    bench: Bench, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ensure ``preflight`` resolves a relative work directory itself."""
+    del bench
+    monkeypatch.chdir(tmp_path)
+    plan = main.runner.preflight(
+        main.runner.Request(
+            candidate="feature",
+            country="spain",
+            city="valencia",
+            work_dir=pathlib.Path("relative"),
+            database_url="postgresql://localhost/postgres",
+        )
+    )
+    assert plan.work_dir == tmp_path / "relative"
+
+
 def test_run_failing_city_lets_the_next_one_run(
     bench: Bench, tmp_path: pathlib.Path
 ) -> None:
@@ -440,7 +528,6 @@ def test_run_options_reach_the_pipeline(bench: Bench) -> None:
     assert result.exit_code == 0, result.output
     [options] = bench.options
     assert (options.lodes_year, options.with_parts) == (2019, ("features",))
-    assert options.cache_dir == bench.work_dir / "cache"
     bench.configure.assert_called_once_with(
         "postgresql://postgres:postgres@localhost:5432/postgres", 8, 16384
     )
@@ -462,10 +549,10 @@ def git_repo(tmp_path: pathlib.Path, mocker: MockerFixture) -> pathlib.Path:
 def test_clean_populated_work_dir(
     tmp_path: pathlib.Path, git_repo: pathlib.Path
 ) -> None:
-    """Ensure clean removes the trees, runs and cache."""
+    """Ensure clean removes the trees, runs and prepared inputs."""
     del git_repo
     work_dir = tmp_path / "cache"
-    for folder in ("trees/abc/.venv", "runs/20261205-140309-a-b", "cache"):
+    for folder in ("trees/abc/.venv", "runs/20261205-140309-a-b", "inputs/default"):
         (work_dir / folder).mkdir(parents=True)
     (work_dir / "trees" / "abc.ready").write_text("abc\n")
     result = runner.invoke(main.app, ["clean", "--work-dir", str(work_dir)])

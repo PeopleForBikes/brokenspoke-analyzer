@@ -109,6 +109,11 @@ def compare(
         tolerance=tolerance,
         result=comparator.compare_folders(baseline_dir, candidate_dir, tolerance),
     )
+    if not value.result.files:
+        raise fail(
+            f"neither {baseline_dir} nor {candidate_dir} holds a CSV or GeoJSON "
+            "file to compare"
+        )
     display.print_report(report.render_markdown(value), report_format)
     if json_path is not None:
         try:
@@ -122,7 +127,8 @@ WorkDir = Annotated[
     pathlib.Path | None,
     typer.Option(
         file_okay=False,
-        help="Folder of the trees, runs and download cache (default: the "
+        resolve_path=True,
+        help="Folder of the trees, runs and prepared inputs (default: the "
         "bna-bench folder of the user cache directory).",
         show_default=False,
     ),
@@ -246,7 +252,7 @@ def run(
 
 @app.command()
 def clean(work_dir: WorkDir = None) -> None:
-    """Remove the trees, runs and download cache of the work directory."""
+    """Remove the trees, runs and prepared inputs of the work directory."""
     folder = work_dir or workdir.default_work_dir()
     try:
         trees.clean(folder, trees.repo_root())

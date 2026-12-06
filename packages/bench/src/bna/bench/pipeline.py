@@ -2,15 +2,22 @@
 Run the analysis of a city with one tree's ``bna``.
 
 The inputs are prepared once per city, with the baseline tree, into a data
-folder both trees then read. Each tree then resets the database, imports,
-computes and exports. ``bna run`` is not used: it would prepare the inputs again
-with each tree's own code, and the trees could then read different inputs.
+folder both trees then read. That folder belongs to the work directory, not to
+the run: later runs with the same input options reuse it, and ``bna prepare``
+then only fills in what is missing. Downloads go to ``bna``'s own cache, shared
+with every other use of ``bna`` on the machine. Each tree then resets the
+database, imports, computes and exports. ``bna run`` is not used: it would
+prepare the inputs again with each tree's own code, and the trees could then
+read different inputs.
 """
 
 import dataclasses
 lazy import pathlib
 
-from bna.bench import process
+from bna.bench import (
+    process,
+    workdir,
+)
 lazy from bna.bench.cities import City
 
 
@@ -21,7 +28,6 @@ class AnalysisOptions:
 
     Parameters:
         database_url: the database, passed as ``DATABASE_URL``.
-        cache_dir: the download cache of ``bna prepare``, in the work directory.
         lodes_year: the year of the US job data; ``bna``'s default when ``None``.
         worldpop_year: the year of the WorldPop data; ``bna``'s default when
             ``None``.
@@ -29,7 +35,6 @@ class AnalysisOptions:
     """
 
     database_url: str
-    cache_dir: pathlib.Path
     lodes_year: int | None = None
     worldpop_year: int | None = None
     with_parts: tuple[str, ...] = ()
@@ -51,6 +56,40 @@ def tree_of(bna: pathlib.Path) -> pathlib.Path:
         '/cache/trees/abc'
     """
     return bna.parents[2]
+
+
+def shared_data_dir(work_dir: pathlib.Path, options: AnalysisOptions) -> pathlib.Path:
+    """
+    Return the data folder of the prepared inputs, shared by every run.
+
+    Inputs prepared for other LODES or WorldPop years go to their own folder,
+    so that ``bna import all`` never finds two years side by side.
+
+    Parameters:
+        work_dir: the work directory.
+        options: the analysis options.
+
+    Returns:
+        ``<work_dir>/inputs/<years>``, ``default`` when no year is given.
+
+    Examples:
+        >>> import pathlib
+        >>> work_dir = pathlib.Path("/w")
+        >>> shared_data_dir(work_dir, AnalysisOptions("db")).as_posix()
+        '/w/inputs/default'
+        >>> options = AnalysisOptions("db", lodes_year=2022, worldpop_year=2020)
+        >>> shared_data_dir(work_dir, options).as_posix()
+        '/w/inputs/lodes-2022_worldpop-2020'
+    """
+    years = [
+        f"{name}-{year}"
+        for name, year in (
+            ("lodes", options.lodes_year),
+            ("worldpop", options.worldpop_year),
+        )
+        if year is not None
+    ]
+    return work_dir / workdir.INPUTS / ("_".join(years) or "default")
 
 
 def input_dir(city: City, data_dir: pathlib.Path) -> pathlib.Path:
@@ -82,14 +121,7 @@ def prepare_command(
     Returns:
         The command.
     """
-    command = [
-        str(bna),
-        "prepare",
-        "--data-dir",
-        str(data_dir),
-        "--cache-dir",
-        str(options.cache_dir),
-    ]
+    command = [str(bna), "prepare", "--data-dir", str(data_dir)]
     if options.lodes_year is not None:
         command += ["--lodes-year", str(options.lodes_year)]
     if options.worldpop_year is not None:
@@ -192,6 +224,9 @@ def prepare(
     """
     Prepare a city's inputs, once, for both trees.
 
+    Files already in the data folder, from an earlier run, are kept, and the
+    downloads come from ``bna``'s own cache when it has them.
+
     Parameters:
         bna: the baseline tree's ``bna`` executable.
         city: the city.
@@ -202,7 +237,6 @@ def prepare(
     Returns:
         The exit code of ``bna prepare``.
     """
-    options.cache_dir.mkdir(parents=True, exist_ok=True)
     return process.run(
         prepare_command(bna, city, data_dir, options),
         cwd=tree_of(bna),

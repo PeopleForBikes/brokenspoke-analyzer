@@ -37,6 +37,7 @@ DIFFERS = FileComparison(
 MISSING = FileComparison(
     name="neighborhood_census_blocks.geojson",
     verdict=Verdict.MISSING,
+    rows=(142, 0),
     only_in="baseline",
 )
 ERROR = FileComparison(
@@ -201,12 +202,31 @@ def test_compare_markdown_missing_error_and_unchanged_scores() -> None:
     """Ensure MISSING names its side, ERROR its reason, and scores their state."""
     markdown = report.render_markdown(compare_report(MISSING, ERROR, scores=None))
     assert "💥 **1 of 2 files differs**, **1 could not be compared**" in markdown
-    assert "Only in the baseline, with 0 rows." in markdown
+    assert "Only in the baseline, with 142 rows." in markdown
     assert "Could not be compared: neighborhood_ways.geojson: Expecting" in markdown
     assert "Not compared: no `neighborhood_overall_scores.csv`" in markdown
     same = report.render_markdown(compare_report(SAME))
     assert "All 1 compared file are `SAME`. The scores are unchanged." in same
     assert "## Scores" not in same
+
+
+def test_unkeyed_file_says_why_it_has_no_columns() -> None:
+    """Ensure a multiset comparison explains why no column is broken down."""
+    unkeyed = FileComparison(
+        name="unknown.csv",
+        verdict=Verdict.DIFFERS,
+        rows=(2, 2),
+        only_baseline=1,
+        only_candidate=1,
+        unkeyed="the file has no natural key",
+    )
+    markdown = report.render_markdown(compare_report(unkeyed))
+    assert (
+        "Compared as a multiset (the file has no natural key): rows are matched "
+        "whole, so the changes are not broken down by column."
+    ) in markdown
+    assert "| Column |" not in markdown
+    assert "multiset" not in report.render_markdown(compare_report(DIFFERS))
 
 
 def test_example_key_is_never_shortened() -> None:
@@ -250,6 +270,22 @@ def test_run_markdown_shows_refs_cities_settings_and_timings() -> None:
     ) in markdown
     assert "| work_mem | 1GB | 4MB | ⚠️ not applied |" in markdown
     assert "| shared_buffers | 1GB | 1GB | applied |" in markdown
+
+
+def test_run_headline_counts_the_cities() -> None:
+    """Ensure the headline counts SAME and DIFFERS cities (Requirement 8.3)."""
+    same = report.render_markdown(run_report(city(SAME), city(SAME)))
+    assert f"✅ {report.NO_CHANGE} 2 of 2 cities `SAME`." in same
+    differs = report.render_markdown(run_report(city(SAME), city(DIFFERS)))
+    assert "❗ **1 of 2 cities differs**, 1 `SAME`." in differs
+
+
+def test_run_markdown_names_the_shared_inputs() -> None:
+    """Ensure the run details give the inputs folder when there is one."""
+    value = dataclasses.replace(run_report(city(SAME)), inputs_dir="/w/inputs/default")
+    markdown = report.render_markdown(value)
+    assert "- **Inputs**: `/w/inputs/default` (reused by later runs)" in markdown
+    assert "**Inputs**" not in report.render_markdown(run_report(city(SAME)))
 
 
 def test_run_markdown_sections_in_order() -> None:
@@ -298,5 +334,5 @@ def test_timing_failure_is_reported() -> None:
     value = run_report(city(SAME, timing_failure="hyperfine failed, see timing.log"))
     markdown = report.render_markdown(value)
     assert "timing failed: hyperfine failed, see timing.log" in markdown
-    assert "💥 **timing failed for 1 city**, 1 `SAME`." in markdown
+    assert "💥 no city differs, **timing failed for 1 city**, 1 `SAME`." in markdown
     assert "| ✅ SAME | unchanged | 0 | failed |" in markdown

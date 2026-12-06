@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import shutil
 import subprocess
 from typing import TYPE_CHECKING
 
@@ -249,6 +250,16 @@ def test_clean_stops_on_a_worktree_it_cannot_remove(repo: Repo) -> None:
     git(repo.path, "worktree", "unlock", str(tree))
     trees.clean(repo.work_dir, repo.path)
     assert not repo.work_dir.exists()
+
+
+def test_clean_reports_a_folder_it_cannot_delete(
+    repo: Repo, mocker: MockerFixture
+) -> None:
+    """Ensure a failing deletion is a TreeError, not a traceback."""
+    (repo.work_dir / "runs").mkdir(parents=True)
+    mocker.patch.object(shutil, "rmtree", side_effect=PermissionError(13, "denied"))
+    with pytest.raises(trees.TreeError, match="cannot be fully removed: denied"):
+        trees.clean(repo.work_dir, repo.path)
 
 
 def test_clean_refuses_an_unrelated_folder(repo: Repo) -> None:

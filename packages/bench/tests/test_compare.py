@@ -139,6 +139,10 @@ def test_load_csv_and_geojson(tmp_path: pathlib.Path) -> None:
     [
         ("broken.geojson", "{not json"),
         ("list.geojson", "[1, 2]"),
+        (
+            "properties.geojson",
+            '{"features": [{"properties": [1, 2], "geometry": null}]}',
+        ),
         ("short.csv", "a,b\n1\n"),
         ("long.csv", "a,b\n1,2,3\n"),
         ("latin1.csv", b"a\n\xe9\n"),
@@ -269,6 +273,8 @@ def test_file_without_rule_compares_as_multiset_with_tolerance() -> None:
         1,
         1,
     )
+    assert result.unkeyed == "the file has no natural key"
+    assert result.changed_cells == {}
 
 
 def test_duplicate_keys_fall_back_to_multiset() -> None:
@@ -280,9 +286,9 @@ def test_duplicate_keys_fall_back_to_multiset() -> None:
         Verdict.SAME
     )
     candidate[0]["a"] = 3
-    assert compare.compare_file(WAYS, baseline, candidate, rule, 1e-9).verdict == (
-        Verdict.DIFFERS
-    )
+    result = compare.compare_file(WAYS, baseline, candidate, rule, 1e-9)
+    assert result.verdict == Verdict.DIFFERS
+    assert result.unkeyed == "the key road_id is not unique"
 
 
 def test_missing_key_column_falls_back_to_multiset() -> None:
@@ -291,6 +297,14 @@ def test_missing_key_column_falls_back_to_multiset() -> None:
     rows = [{"name": "a"}, {"name": "b"}]
     result = compare.compare_file(WAYS, rows, list(reversed(rows)), rule, 1e-9)
     assert result.verdict == Verdict.SAME
+    assert result.unkeyed == "the key column road_id is not on both sides"
+
+
+def test_keyed_file_is_not_unkeyed() -> None:
+    """Ensure a file matched by its key records no multiset reason."""
+    rule = rules.rule_for(WAYS)
+    rows = [{"road_id": 1, "a": 1}]
+    assert compare.compare_file(WAYS, rows, rows, rule, 1e-9).unkeyed is None
 
 
 # --- folders: correctness properties ------------------------------------------
@@ -372,11 +386,28 @@ def test_missing_file_names_the_side_that_has_it(tmp_path: pathlib.Path) -> None
         Verdict.MISSING,
         "baseline",
     )
-    assert result["extra.csv"].only_in == "baseline"
+    assert result[PAIRS].rows == (len(compare.load_rows(a / PAIRS)), 0)
+    assert (result["extra.csv"].only_in, result["extra.csv"].rows) == (
+        "baseline",
+        (1, 0),
+    )
     (a / "extra.csv").unlink()
-    (b / "extra.csv").write_text("x\n1\n")
+    (b / "extra.csv").write_text("x\n1\n2\n")
     result = by_name(compare.compare_folders(a, b))
-    assert result["extra.csv"].only_in == "candidate"
+    assert (result["extra.csv"].only_in, result["extra.csv"].rows) == (
+        "candidate",
+        (0, 2),
+    )
+
+
+def test_unreadable_missing_file_is_an_error(tmp_path: pathlib.Path) -> None:
+    """Ensure a file on one side only that cannot be read is an ERROR."""
+    a = export_folder(tmp_path / "a")
+    b = export_folder(tmp_path / "b")
+    (a / "broken.geojson").write_text("{not json")
+    result = by_name(compare.compare_folders(a, b))
+    assert result["broken.geojson"].verdict == Verdict.ERROR
+    assert "broken.geojson" in (result["broken.geojson"].error or "")
 
 
 def test_unparsable_file_is_an_error_and_others_are_compared(
