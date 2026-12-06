@@ -11,6 +11,7 @@ import sys
 from importlib import metadata
 from typing import TYPE_CHECKING
 
+import click
 import pytest
 from typer.testing import CliRunner
 
@@ -206,7 +207,9 @@ def test_unexpected_exception_exits_2(
     with pytest.raises(SystemExit) as raised:
         main.main()
     assert raised.value.code == 2
-    assert "RuntimeError: boom" in capsys.readouterr().err
+    # Typer colours the traceback when GITHUB_ACTIONS, FORCE_COLOR or PY_COLORS
+    # is set (as on CI), which splits the message with ANSI codes.
+    assert "RuntimeError: boom" in click.unstyle(capsys.readouterr().err)
 
 
 def test_main_keeps_the_exit_code(
