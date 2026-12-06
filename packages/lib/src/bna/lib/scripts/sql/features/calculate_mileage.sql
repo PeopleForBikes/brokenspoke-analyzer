@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS mileage (
 -- if both are not NULL, otherwise just one row or now rows if both are NULL -
 -- and place them in a column called feature_type
 -- Only the length inside the city boundary is counted.
+-- The lengths are added in road_id order: floating-point addition is not
+-- associative, so an unordered SUM can change in the last digit between
+-- two runs on the same data.
 INSERT INTO mileage (feature_type, total_mileage)
 
 WITH boundary AS (
@@ -20,9 +23,11 @@ SELECT
     all_features.feature_type,
     SUM(
         ST_Length(ST_Intersection(all_features.geom, boundary.geom)) / 1609.34
+        ORDER BY all_features.road_id
     ) AS total_mileage
 FROM (
     SELECT
+        neighborhood_ways.road_id,
         neighborhood_ways.geom,
         features.feature_type
     FROM neighborhood_ways,

@@ -16,11 +16,14 @@ CREATE TABLE generated.neighborhood_paths (
 );
 
 -- combine contiguous paths
+-- The ways are clustered in road_id order: the order of the clusters, and so
+-- the path_id each one gets, follows the order of the input geometries, which
+-- would otherwise be the physical order of the rows.
 INSERT INTO neighborhood_paths (geom)
 SELECT
     ST_CollectionExtract(
         ST_SetSRID(
-            unnest(ST_ClusterIntersecting(geom)),
+            unnest(ST_ClusterIntersecting(geom ORDER BY road_id)),
             :nb_output_srid
         ),
         2   --linestrings
@@ -84,6 +87,7 @@ SET road_ids = array((
     SELECT neighborhood_ways.road_id
     FROM neighborhood_ways
     WHERE neighborhood_ways.path_id = neighborhood_paths.path_id
+    ORDER BY neighborhood_ways.road_id
 ));
 
 -- index

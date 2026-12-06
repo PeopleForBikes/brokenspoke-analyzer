@@ -81,6 +81,7 @@ SET blockid20 = array((
     WHERE
         ST_Intersects(neighborhood_dentists.geom_poly, cb.geom)
         OR ST_Intersects(neighborhood_dentists.geom_pt, cb.geom)
+    ORDER BY cb.geoid20
 ));
 
 -- block index
