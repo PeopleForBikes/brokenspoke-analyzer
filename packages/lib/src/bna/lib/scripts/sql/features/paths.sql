@@ -68,14 +68,22 @@ SET
 WHERE functional_class = 'path';
 
 -- get stragglers
+-- A way within 1 m of several paths gets the first one, as above: an
+-- UPDATE ... FROM would take whichever match the plan meets first.
 UPDATE neighborhood_ways
-SET path_id = paths.path_id
-FROM neighborhood_paths AS paths
+SET
+    path_id = (
+        SELECT paths.path_id
+        FROM neighborhood_paths AS paths
+        WHERE
+            ST_Intersects(neighborhood_ways.geom, paths.geom)
+            AND ST_CoveredBy(neighborhood_ways.geom, ST_Buffer(paths.geom, 1))
+        ORDER BY paths.path_id
+        LIMIT 1
+    )
 WHERE
-    neighborhood_ways.functional_class = 'path'
-    AND neighborhood_ways.path_id IS NULL
-    AND ST_Intersects(neighborhood_ways.geom, paths.geom)
-    AND ST_CoveredBy(neighborhood_ways.geom, ST_Buffer(paths.geom, 1));
+    functional_class = 'path'
+    AND path_id IS NULL;
 
 -- set index
 CREATE INDEX idx_neighborhood_ways_path_id ON neighborhood_ways (path_id);

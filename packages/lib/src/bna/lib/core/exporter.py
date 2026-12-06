@@ -199,8 +199,21 @@ def auto_export(
     Export PostgreSQL/PostGIS tables to their respective files.
 
     Regular tables are exported into CSV files. GIS tables are exported either
-    to geojson or sometimes shapefiles (or both).
+    to geojson or sometimes shapefiles (or both). Every table is checked before
+    anything is written, so that no export is left half-done.
+
+    Raises:
+        ValueError: a table has no entry in `EXPORT_ORDER`.
     """
+    # Check every table first: failing on one in the middle of the export would
+    # leave the files of the tables before it behind.
+    unordered = sorted(
+        {table for targets in tables.values() for table in targets}
+        - EXPORT_ORDER.keys()
+    )
+    if unordered:
+        raise ValueError(f"no export order defined for tables {unordered}")
+
     # Prepare the database connection.
     engine = dbcore.create_psycopg_engine(database_url)
 

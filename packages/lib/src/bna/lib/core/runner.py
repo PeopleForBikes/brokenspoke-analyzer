@@ -179,6 +179,11 @@ def run_pgsql2shp(
     """
     Dump a PostGIS table into a shapefile.
 
+    pgsql2shp copies the result of a query into a temporary table before
+    PostGIS 3.7, and reads it as a subquery since: either way the rows keep the
+    order of the query, and the `.prj` file gets the SRID of the exported
+    geometries.
+
     Parameters:
         database_url: URL of the database to dump from.
         filename: path of the shapefile to write.

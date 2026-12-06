@@ -20,6 +20,9 @@ CREATE TABLE generated.neighborhood_colleges (
 );
 
 -- insert polygons
+-- The geometries are clustered in osm_id order: the order of the clusters,
+-- and so the id each one gets, follows the order of the input geometries,
+-- which would otherwise be the physical order of the rows.
 INSERT INTO generated.neighborhood_colleges (
     geom_poly
 )
@@ -27,7 +30,12 @@ SELECT
     ST_Multi(
         ST_Buffer(
             ST_CollectionExtract(
-                unnest(ST_ClusterWithin(way, :cluster_tolerance)), 3
+                unnest(
+                    ST_ClusterWithin(
+                        way, :cluster_tolerance ORDER BY osm_id, way
+                    )
+                ),
+                3
             ),
             0
         )
@@ -47,6 +55,8 @@ ON neighborhood_colleges USING gist (
 ANALYZE neighborhood_colleges (geom_poly);
 
 -- insert points
+-- The rows are inserted in osm_id order, so that each one always gets the
+-- same id.
 INSERT INTO generated.neighborhood_colleges (
     osm_id, college_name, geom_pt
 )
@@ -61,7 +71,8 @@ WHERE
         SELECT 1
         FROM neighborhood_colleges AS s
         WHERE ST_Intersects(s.geom_poly, neighborhood_osm_full_point.way)
-    );
+    )
+ORDER BY osm_id, way;
 
 -- index
 CREATE INDEX sidx_neighborhood_colleges_geompt

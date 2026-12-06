@@ -9,23 +9,17 @@ and this project adheres to [Semantic Versioning].
 
 ### Changed
 
-- Removed the `tdg_id` column of `neighborhood_ways` (`UNIQUE_ID` in the
-  shapefile): it was a random UUID that nothing used, and `road_id` already
-  identifies each way. [#1328]
-- Numbered the paths (`path_id`) in `road_id` order, instead of the physical
-  order of the rows. The ways are grouped into the same paths as before, but the
-  paths may have different numbers. [#1328]
+- Removed the unused `tdg_id` column of `neighborhood_ways`. [#1330]
+- Numbered the paths by `road_id` and the destinations by `osm_id`. [#1330]
 
 ### Fixed
 
 - Fixed the download of the US job data when `--lodes-year` is given. [#1306]
-- Made the exports byte-identical between two runs of the same code on the same
-  inputs: the rows of every exported table are sorted by their key, the
-  `road_ids` and `blockid20` arrays are sorted, and the mileage totals are added
-  in a fixed order. [#1328]
+- Made the exports byte-identical between two runs. [#1330]
+- Fixed the duplicated `mileage` rows when computing twice. [#1330]
 
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306
-[#1328]: https://github.com/PeopleForBikes/brokenspoke-analyzer/issues/1328
+[#1330]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1330
 
 ## [3.3.0] - 2026-10-29
 

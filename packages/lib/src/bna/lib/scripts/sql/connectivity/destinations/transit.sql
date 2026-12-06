@@ -19,6 +19,8 @@ CREATE TABLE generated.neighborhood_transit (
 );
 
 -- insert points from polygons
+-- The rows are inserted in osm_id order, so that each one always gets the
+-- same id.
 INSERT INTO generated.neighborhood_transit (
     osm_id, transit_name, geom_pt, geom_poly
 )
@@ -34,7 +36,8 @@ WHERE
     OR (
         public_transport = 'station'
         AND NOT (railway = 'station' AND station = 'miniature')
-    );
+    )
+ORDER BY osm_id, way;
 
 -- remove subareas
 DELETE FROM generated.neighborhood_transit
@@ -54,13 +57,19 @@ ON neighborhood_transit USING gist (
 ANALYZE generated.neighborhood_transit (geom_poly);
 
 -- insert points
+-- The geometries are clustered in osm_id order: the order of the clusters,
+-- and so the id each one gets, follows the order of the input geometries,
+-- which would otherwise be the physical order of the rows.
 INSERT INTO generated.neighborhood_transit (
     geom_pt
 )
 SELECT
     ST_Centroid(
         ST_CollectionExtract(
-            unnest(ST_ClusterWithin(way, :cluster_tolerance)), 1
+            unnest(
+                ST_ClusterWithin(way, :cluster_tolerance ORDER BY osm_id, way)
+            ),
+            1
         )
     )
 FROM neighborhood_osm_full_point

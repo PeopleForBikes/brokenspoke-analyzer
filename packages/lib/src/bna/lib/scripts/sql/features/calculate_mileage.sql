@@ -1,5 +1,8 @@
 -- Create a new table to store the total mileage by feature type
-CREATE TABLE IF NOT EXISTS mileage (
+-- The table is recreated so that running the script again replaces the totals
+-- instead of adding a second set of rows.
+DROP TABLE IF EXISTS mileage;
+CREATE TABLE mileage (
     feature_type VARCHAR(50),
     total_mileage FLOAT
 );

@@ -489,6 +489,9 @@ FROM neighborhood_score_inputs
 WHERE neighborhood_score_inputs.use_transit;
 
 -- calculate overall neighborhood score
+-- The weighted scores, like the lengths below, are added in a fixed order:
+-- floating-point addition is not associative, so an unordered SUM can change
+-- in the last digit between two runs on the same data.
 INSERT INTO generated.neighborhood_overall_scores (
     score_id, score_original, human_explanation
 )
@@ -497,10 +500,12 @@ SELECT
     ( -- noqa: AL03
         SELECT
             SUM(
-                weighted_score
+                weighted_scores.weighted_score
+                ORDER BY weighted_scores.gid
             ) AS weighted_overall_score
         FROM (
             SELECT
+                ncb.gid,
                 ncb.overall_score
                 / 100
                 * ncb.pop20
@@ -556,6 +561,7 @@ SELECT
                         WHEN 1 THEN 1
                         ELSE 0
                     END
+                    ORDER BY w.road_id, b.gid
                 )
             ) AS dist
         FROM neighborhood_ways AS w, neighborhood_boundary AS b
@@ -584,6 +590,7 @@ SELECT
                         WHEN 3 THEN 1
                         ELSE 0
                     END
+                    ORDER BY w.road_id, b.gid
                 )
             ) AS dist
         FROM neighborhood_ways AS w, neighborhood_boundary AS b
