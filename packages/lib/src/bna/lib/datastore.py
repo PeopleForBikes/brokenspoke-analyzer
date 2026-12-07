@@ -103,6 +103,10 @@ def exists(store: ObjectStore, path: str) -> bool:
         return True
 
 
+class ReadOnlyCacheError(Exception):
+    """Raised when a file is missing from a cache that cannot be written."""
+
+
 class CacheType(enum.Enum):
     """Define the types of caching strategies available to retrieve store artifacts."""
 
@@ -136,6 +140,10 @@ class BNADataStore:
 
         If a mirror is specified, it is used instead of the original URL.
 
+        The cache may be read-only, as long as it already holds every file it
+        is asked for: a missing file raises `ReadOnlyCacheError` before it is
+        downloaded.
+
         Downloads failing with a transient error (see `is_retryable`) are
         retried up to `retries` times, waiting `retry_delay` seconds before the
         first retry and doubling the delay after each one.
@@ -168,14 +176,17 @@ class BNADataStore:
         # Create the cache store based on the selected strategy.
         match cache_type:
             case CacheType.NONE:
-                url = f"file://{path}"
+                self.cache_dir = path
             case CacheType.USER_CACHE:
-                url = f"file://{file_utils.get_user_cache_dir()}"
+                self.cache_dir = file_utils.get_user_cache_dir()
             case CacheType.CUSTOM:
                 if not custom_dir:
                     raise ValueError("a custom directory must be specified")
-                url = f"file://{custom_dir}"
-        self.cache = from_url(url, client_options=client_options)  # ty:ignore[no-matching-overload]
+                self.cache_dir = custom_dir
+        self.cache = from_url(
+            f"file://{self.cache_dir}",
+            client_options=client_options,
+        )  # ty:ignore[no-matching-overload]
 
         # Set the mirror if any was provided.
         self.mirror = mirror
@@ -187,6 +198,40 @@ class BNADataStore:
     def is_stored(self, path: str) -> bool:
         """Check whether a file already exists in the data store."""
         return exists(self.store, path)
+
+    async def ensure_cache_writable(self, path: str) -> None:
+        """
+        Ensure a missing file can be written into the cache.
+
+        Writes then deletes an empty file next to `path`. A write attempt is the
+        only reliable signal: `os.access` sees neither a read-only volume behind
+        a read-write mount nor a storage backend that refuses writes.
+
+        Parameters:
+            path: the cache path of the missing file.
+
+        Raises:
+            ReadOnlyCacheError: if the cache refuses the write.
+
+        Example:
+            >>> import asyncio, pathlib, tempfile
+            >>> from obstore.store import MemoryStore
+            >>> data_dir = pathlib.Path(tempfile.mkdtemp())
+            >>> store = BNADataStore(data_dir, CacheType.NONE)
+            >>> store.cache = MemoryStore()
+            >>> asyncio.run(store.ensure_cache_writable("census/file.zip"))
+            >>> store.cache.list().collect()
+            []
+        """
+        probe = f"{path}.write-check"
+        try:
+            await self.cache.put_async(probe, b"")
+        except (obstore_exceptions.BaseError, OSError) as exc:
+            raise ReadOnlyCacheError(
+                f"`{path}` is missing from the cache `{self.cache_dir}`, "
+                f"which is read-only: it cannot be fetched ({exc})"
+            ) from exc
+        await self.cache.delete_async(probe)
 
     async def copy_to_store(
         self,
@@ -250,7 +295,11 @@ class BNADataStore:
         """
         Fetch a file into the cache, retrying on transient errors.
 
+        Nothing is written to the cache when the file is already there.
+
         Raises:
+            ReadOnlyCacheError: if the file is missing and the cache cannot be
+                written, before anything is downloaded.
             aiohttp.ClientError: if the download fails with a non-retryable
                 error, or if it still fails after all the retries.
             TimeoutError: if the download still times out after all the
@@ -263,6 +312,7 @@ class BNADataStore:
             return
 
         # If not, download it from the url and store it into the cache data store.
+        await self.ensure_cache_writable(path)
         attempt = 0
         while True:
             try:
@@ -475,9 +525,7 @@ class BNADataStore:
             cache_path / boundary_file_name_stem.with_suffix(ext) for ext in extensions
         ]
 
-        # Prepare the "boundaries" folder in the cache if needed.
         prefix = self.cache.prefix / cache_path
-        prefix.mkdir(parents=True, exist_ok=True)
         logger.debug(f"{prefix=}")
 
         # Check if the boundary file was already cached.
@@ -493,6 +541,13 @@ class BNADataStore:
             for f in cached_boundary_files:
                 await self.copy_to_store(str(f), f.name)
             return
+
+        # Prepare the "boundaries" folder in the cache, failing early if the
+        # cache is read-only.
+        await self.ensure_cache_writable(
+            str(cache_path / boundary_file_name_stem.with_suffix(".shp"))
+        )
+        prefix.mkdir(parents=True, exist_ok=True)
 
         # Check if the city is outside of the US.
         if fips_code is None or fips_code == constant.DEFAULT_CITY_FIPS_CODE:

@@ -17,9 +17,12 @@ and this project adheres to [Semantic Versioning].
 - Fixed the download of the US job data when `--lodes-year` is given. [#1306]
 - Made the exports byte-identical between two runs. [#1330]
 - Fixed the duplicated `mileage` rows when computing twice. [#1330]
+- Allowed a read-only `--cache-dir`. A file missing from a read-only cache now
+  fails before its download, with an error naming the file. [#1334]
 
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306
 [#1330]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1330
+[#1334]: https://github.com/PeopleForBikes/brokenspoke-analyzer/issues/1334
 
 ## [3.3.0] - 2026-10-29
 

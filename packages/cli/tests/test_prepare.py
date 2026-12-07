@@ -327,3 +327,34 @@ def test_prepare_cmd_requires_the_fips_code_of_us_cities(
     assert result.exit_code != 0
     assert isinstance(result.exception, ValueError)
     assert calls == []
+
+
+def test_prepare_cmd_accepts_a_read_only_cache_dir(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ensure a read-only cache directory is accepted, as the cloud uses one."""
+    calls = record_prepare(monkeypatch)
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    cache_dir.chmod(0o555)
+    try:
+        result = runner.invoke(
+            root.app,
+            [
+                "prepare",
+                "usa",
+                "santa rosa",
+                "new mexico",
+                "3570670",
+                "--data-dir",
+                str(tmp_path / "data"),
+                "--cache-dir",
+                str(cache_dir),
+            ],
+        )
+    finally:
+        cache_dir.chmod(0o755)
+
+    assert result.exit_code == 0, result.output
+    (kwargs,) = calls
+    assert kwargs["cache_dir"] == cache_dir
