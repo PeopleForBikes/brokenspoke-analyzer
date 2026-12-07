@@ -252,8 +252,10 @@ fails the test proves that no download happens on cache hits.
 - Update `FakeStore.download_osm_data` to return a path, and the existing tests
   to the new call.
 - `test_prepare_uses_the_returned_region_file`: with the fakes, the path given
-  to `prepare_city_file` is the one `download_osm_data` returned, not
-  `data_dir / name` (1.3).
+  to `prepare_city_file` is the one `download_osm_data` returned (1.3). Joining
+  `data_dir` with an absolute path gives that absolute path back, so this test
+  checks the contract, not the removal of the join: the warm-cache tests below,
+  which run the real `download_osm_data`, are the ones that catch a copy.
 - **Warm-cache tests** (requirement 4), one per path: US (Santa Rosa, NM,
   `3570670`, `--lodes-year` given), WorldPop (Paris, France, Île-de-France),
   synthetic population (a country `pycountry` does not know, such as `atlantis`,

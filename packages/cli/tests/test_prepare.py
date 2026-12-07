@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
+import contextlib
+import gzip
+import hashlib
+import math
+import zipfile
 from typing import (
     TYPE_CHECKING,
     Any,
     ClassVar,
 )
 
+import geopandas
+import numpy
 import pytest
+import rasterio
+import shapely
+from rasterio.transform import from_origin
 from typer.testing import CliRunner
 
 from bna.cli import (
@@ -16,10 +26,16 @@ from bna.cli import (
     prepare,
     root,
 )
-from bna.lib.core import downloader
+from bna.lib import datastore
+from bna.lib.core import (
+    datasource,
+    downloader,
+)
+from bna.lib.core import runner as core_runner
 
 if TYPE_CHECKING:
     import pathlib
+    from collections.abc import AsyncGenerator
 
 runner = CliRunner()
 
@@ -37,9 +53,13 @@ class FakeStore:
     async def download_city_boundaries(self, **_: Any) -> None:
         self.calls.append("city_boundaries")
 
-    async def download_osm_data(self, _session: Any, region: str) -> str:
+    def region_file(self) -> pathlib.Path:
+        """Return the region file path this store hands out, as a cache would."""
+        return self.data_dir.parent / "cache" / "osm" / "region.osm.pbf"
+
+    async def download_osm_data(self, _session: Any, region: str) -> pathlib.Path:
         self.calls.append(f"osm_data:{region}")
-        return "region.osm.pbf"
+        return self.region_file()
 
     async def download_worldpop(self, _session: Any, iso: str, year: int, *_: Any):
         self.calls.append(f"worldpop:{iso}:{year}")
@@ -119,6 +139,25 @@ def prepare_kwargs(tmp_path: pathlib.Path, **overrides: Any) -> dict[str, Any]:
     }
     kwargs.update(overrides)
     return kwargs
+
+
+@pytest.mark.asyncio
+async def test_prepare_uses_the_returned_region_file(
+    tmp_path: pathlib.Path,
+    fakes: dict[str, list[Any]],  # noqa: ARG001
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ensure osmium reads the region file where the data store located it."""
+    extracted: list[pathlib.Path] = []
+    monkeypatch.setattr(
+        prepare.analysis,
+        "prepare_city_file",
+        lambda _dir, region_file, *_: extracted.append(region_file),
+    )
+    await prepare.prepare_(**prepare_kwargs(tmp_path, lodes_year=2021))
+
+    (store,) = FakeStore.instances
+    assert extracted == [store.region_file()]
 
 
 @pytest.mark.asyncio
@@ -327,3 +366,261 @@ def test_prepare_cmd_requires_the_fips_code_of_us_cities(
     assert result.exit_code != 0
     assert isinstance(result.exception, ValueError)
     assert calls == []
+
+
+# ------------------------------------------------------------------------------
+# A warm cache is never modified.
+#
+# These tests run the real data store against a cache built in a temporary
+# directory, with every network access failing the test and osmium stubbed.
+# ------------------------------------------------------------------------------
+def cache_snapshot(root: pathlib.Path) -> dict[str, tuple[int, int, str] | None]:
+    """
+    Describe every directory and file under `root`.
+
+    Directories map to `None`, files to their size, modification time (in
+    nanoseconds) and SHA-256, so creating, deleting, rewriting or touching
+    anything changes the snapshot.
+    """
+    snapshot: dict[str, tuple[int, int, str] | None] = {}
+    for path in sorted(root.rglob("*")):
+        key = path.relative_to(root).as_posix()
+        if path.is_dir():
+            snapshot[key] = None
+        else:
+            stat = path.stat()
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            snapshot[key] = (stat.st_size, stat.st_mtime_ns, digest)
+    return snapshot
+
+
+def write_boundary(
+    cache: pathlib.Path, slug: str, bounds: tuple[float, float, float, float]
+) -> None:
+    """Cache the city boundary files, as `download_city_boundaries` writes them."""
+    folder = cache / "boundary"
+    folder.mkdir(parents=True)
+    gdf = geopandas.GeoDataFrame(
+        {"name": [slug], "geometry": [shapely.box(*bounds)]}, crs="EPSG:4326"
+    )  # ty:ignore[no-matching-overload]
+    gdf.to_file(folder / f"{slug}.shp", encoding="utf-8")
+    gdf.to_file(folder / f"{slug}.geojson")
+
+
+def write_region(cache: pathlib.Path, region: str) -> str:
+    """Cache a region file and its matching checksum file; return its name."""
+    region_file, checksum_file = datasource.OSMAdapter(region).files
+    folder = cache / "osm"
+    folder.mkdir(parents=True)
+    content = f"{region} region file".encode()
+    folder.joinpath(region_file.name).write_bytes(content)
+    md5 = hashlib.md5(content, usedforsecurity=False).hexdigest()
+    folder.joinpath(checksum_file.name).write_text(f"{md5}  {region_file.name}\n")
+    return region_file.name
+
+
+def write_us_sources(
+    cache: pathlib.Path,
+    work_dir: pathlib.Path,
+    state_fips: str,
+    state_abbrev: str,
+    lodes_year: int,
+    bounds: tuple[float, float, float, float],
+) -> None:
+    """Cache the census blocks, the LODES files and the speed limits of a state."""
+    # The census blocks: a shapefile zipped at the root of the archive.
+    stem = f"tl_2020_{state_fips}_tabblock20"
+    work_dir.mkdir(parents=True)
+    blocks = geopandas.GeoDataFrame(
+        {
+            "GEOID20": [f"{state_fips}0010001001000"],
+            "POP20": [42],
+            "geometry": [shapely.box(*bounds)],
+        },
+        crs="EPSG:4269",
+    )  # ty:ignore[no-matching-overload]
+    blocks.to_file(work_dir / f"{stem}.shp", encoding="utf-8")
+    census = cache / "census"
+    census.mkdir(parents=True)
+    with zipfile.ZipFile(census / f"{stem}.zip", "w") as archive:
+        for part in sorted(work_dir.glob(f"{stem}.*")):
+            archive.write(part, arcname=part.name)
+
+    # The LODES origin-destination files.
+    lodes = cache / "lodes"
+    lodes.mkdir(parents=True)
+    for part in ("main", "aux"):
+        name = f"{state_abbrev.lower()}_od_{part}_JT00_{lodes_year}.csv.gz"
+        lodes.joinpath(name).write_bytes(
+            gzip.compress(b"w_geocode,h_geocode,S000\n1,2,3\n")
+        )
+
+    # The speed limits.
+    for key, name, content in (
+        (
+            "state_speed_limits",
+            "state_fips_speed.csv",
+            f"state,fips_code_state,speed\n{state_abbrev},{state_fips},30\n",
+        ),
+        (
+            "city_speed_limits",
+            "city_fips_speed.csv",
+            "city,state,fips_code_city,speed\nsanta rosa,nm,3570670,25\n",
+        ),
+    ):
+        cache.joinpath(key).mkdir(parents=True)
+        cache.joinpath(key, name).write_text(content)
+
+
+def write_worldpop(
+    cache: pathlib.Path,
+    country_iso: str,
+    year: int,
+    bounds: tuple[float, float, float, float],
+) -> None:
+    """Cache a small WorldPop GeoTIFF covering the boundary, with margins."""
+    folder = cache / "worldpop"
+    folder.mkdir(parents=True)
+    margin, resolution = 0.1, 0.01
+    minx, miny, maxx, maxy = bounds
+    width = math.ceil((maxx - minx + 2 * margin) / resolution)
+    height = math.ceil((maxy - miny + 2 * margin) / resolution)
+    name = f"{country_iso.lower()}_pop_{year}_CN_1km_R2025A_UA_v1.tif"
+    with rasterio.open(
+        folder / name,
+        "w",
+        driver="GTiff",
+        width=width,
+        height=height,
+        count=1,
+        dtype="float32",
+        crs="EPSG:4326",
+        transform=from_origin(minx - margin, maxy + margin, resolution, resolution),
+        nodata=-99999.0,
+    ) as raster:
+        raster.write(numpy.full((height, width), 10.0, dtype="float32"), 1)
+
+
+class OfflineSession:
+    """A session that fails the test if anything is downloaded."""
+
+    def get(self, url: object, *_: Any, **__: Any) -> Any:
+        pytest.fail(f"unexpected download: {url}")
+
+
+@pytest.fixture
+def offline(monkeypatch: pytest.MonkeyPatch) -> list[pathlib.Path]:
+    """
+    Forbid any download and stub osmium.
+
+    Returns the region files osmium was asked to extract from.
+    """
+
+    @contextlib.asynccontextmanager
+    async def offline_session() -> AsyncGenerator[OfflineSession]:
+        yield OfflineSession()
+
+    def no_geocoding(*args: Any, **_: Any) -> Any:
+        pytest.fail(f"unexpected geocoding: {args}")
+
+    monkeypatch.setattr(prepare.downloader, "create_session", offline_session)
+    monkeypatch.setattr(datastore.geocoder, "geocode_to_gdf", no_geocoding)
+
+    extracted: list[pathlib.Path] = []
+
+    def osmium_extract(
+        _polygon: pathlib.Path, region_file: pathlib.Path, output: pathlib.Path
+    ) -> None:
+        extracted.append(region_file)
+        output.write_text("<osm/>\n")
+
+    monkeypatch.setattr(core_runner, "run_osmium_extract", osmium_extract)
+    return extracted
+
+
+async def assert_prepare_leaves_the_cache_untouched(
+    tmp_path: pathlib.Path,
+    extracted: list[pathlib.Path],
+    region_file: str,
+    **overrides: Any,
+) -> None:
+    """Run `prepare` against the warm cache, and check it was only read."""
+    cache = tmp_path / "cache"
+    data_dir = tmp_path / "data"
+    before = cache_snapshot(cache)
+
+    await prepare.prepare_(
+        **prepare_kwargs(data_dir, cache_dir=cache, no_cache=False, **overrides)
+    )
+
+    assert cache_snapshot(cache) == before
+    assert extracted == [(cache / "osm" / region_file).resolve()]
+    (city_dir,) = data_dir.iterdir()
+    assert not (city_dir / region_file).exists()
+    assert not (city_dir / f"{region_file}.md5").exists()
+    assert (city_dir / f"{city_dir.name}.osm").exists()
+
+
+@pytest.mark.asyncio
+async def test_prepare_leaves_a_warm_cache_untouched_us(
+    tmp_path: pathlib.Path, offline: list[pathlib.Path]
+) -> None:
+    """Ensure a US city is prepared from a warm cache without modifying it."""
+    _, _, slug = prepare.analysis.osmnx_query(
+        "united states", "santa rosa", "new mexico"
+    )
+    bounds = (-104.70, 34.92, -104.67, 34.95)
+    cache = tmp_path / "cache"
+    write_boundary(cache, slug, bounds)
+    region_file = write_region(cache, "new mexico")
+    write_us_sources(cache, tmp_path / "census-src", "35", "NM", 2021, bounds)
+
+    await assert_prepare_leaves_the_cache_untouched(
+        tmp_path, offline, region_file, lodes_year=2021
+    )
+
+
+@pytest.mark.asyncio
+async def test_prepare_leaves_a_warm_cache_untouched_worldpop(
+    tmp_path: pathlib.Path, offline: list[pathlib.Path]
+) -> None:
+    """Ensure a WorldPop city is prepared from a warm cache without modifying it."""
+    _, _, slug = prepare.analysis.osmnx_query("france", "paris", "ile-de-france")
+    bounds = (2.33, 48.85, 2.36, 48.87)
+    cache = tmp_path / "cache"
+    write_boundary(cache, slug, bounds)
+    region_file = write_region(cache, "ile-de-france")
+    write_worldpop(cache, "fra", 2026, bounds)
+
+    await assert_prepare_leaves_the_cache_untouched(
+        tmp_path,
+        offline,
+        region_file,
+        city="paris",
+        country="france",
+        region="ile-de-france",
+        fips_code=common.DEFAULT_CITY_FIPS_CODE,
+        worldpop_year=2026,
+    )
+
+
+@pytest.mark.asyncio
+async def test_prepare_leaves_a_warm_cache_untouched_synthetic(
+    tmp_path: pathlib.Path, offline: list[pathlib.Path]
+) -> None:
+    """Ensure a synthetic population city is prepared without modifying the cache."""
+    _, _, slug = prepare.analysis.osmnx_query("atlantis", "springfield", "valencia")
+    bounds = (-0.39, 39.46, -0.36, 39.48)
+    cache = tmp_path / "cache"
+    write_boundary(cache, slug, bounds)
+    region_file = write_region(cache, "valencia")
+
+    await assert_prepare_leaves_the_cache_untouched(
+        tmp_path,
+        offline,
+        region_file,
+        city="springfield",
+        country="atlantis",
+        region="valencia",
+        fips_code=common.DEFAULT_CITY_FIPS_CODE,
+    )

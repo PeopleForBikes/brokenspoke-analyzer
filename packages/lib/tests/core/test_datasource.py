@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import re
 import zipfile
 from typing import TYPE_CHECKING
 
@@ -117,3 +119,55 @@ def test_census_adapter_prepare_keeps_archive_and_target(
     ]
     assert link.is_symlink()
     assert archive.is_file()
+
+
+def write_region_files(
+    folder: pathlib.Path,
+    adapter: datasource.OSMAdapter,
+    content: bytes = b"osm",
+    *,
+    checksum: bytes | None = b"osm",
+) -> pathlib.Path:
+    """Write a region file and, unless `checksum` is None, its checksum file."""
+    region_file = folder / adapter.files[0].name
+    region_file.write_bytes(content)
+    if checksum is not None:
+        md5 = hashlib.md5(checksum, usedforsecurity=False).hexdigest()
+        folder.joinpath(adapter.files[1].name).write_text(f"{md5}  {region_file.name}")
+    return region_file
+
+
+def test_osm_adapter_validate_accepts_a_matching_region_file(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Ensure a region file matching its checksum file passes."""
+    adapter = datasource.OSMAdapter("delaware")
+    write_region_files(tmp_path, adapter)
+    adapter.validate(tmp_path)
+
+
+def test_osm_adapter_validate_reports_a_missing_checksum_file(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Ensure a missing checksum file is reported by name."""
+    adapter = datasource.OSMAdapter("delaware")
+    write_region_files(tmp_path, adapter, checksum=None)
+    md5_file = tmp_path / adapter.files[1].name
+    with pytest.raises(
+        ValueError, match=re.escape(f"missing checksum file: {md5_file}")
+    ):
+        adapter.validate(tmp_path)
+
+
+def test_osm_adapter_validate_rejects_a_mismatching_region_file(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Ensure a mismatch names the region file's full path and deletes nothing."""
+    adapter = datasource.OSMAdapter("delaware")
+    region_file = write_region_files(tmp_path, adapter, b"corrupted")
+    with pytest.raises(
+        ValueError, match=re.escape(f"invalid OSM region file: {region_file}")
+    ):
+        adapter.validate(tmp_path)
+    assert region_file.read_bytes() == b"corrupted"
+    assert (tmp_path / adapter.files[1].name).exists()
