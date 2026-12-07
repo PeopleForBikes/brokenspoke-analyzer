@@ -281,7 +281,7 @@ terminal or not (`typer/rich_utils.py`, `FORCE_TERMINAL`, read once at import).
 `test_unexpected_exception_exits_2` (`packages/bench/tests/test_main.py`)
 checked that the traceback ends with `RuntimeError: boom`: it passed locally and
 under `just ci`, but failed on GitHub Actions, where the ANSI codes split the
-text into `RuntimeError: ` and `boom`. The test now matches against
+text between `RuntimeError:` and `boom`. The test now matches against
 `click.unstyle` of the output. `_TYPER_FORCE_DISABLE_TERMINAL` turns the
 behaviour off, but Typer reads it at import too, so a test cannot set it once
 Typer is loaded.
