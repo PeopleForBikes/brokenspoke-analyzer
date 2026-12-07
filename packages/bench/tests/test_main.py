@@ -616,6 +616,56 @@ def test_clean_populated_work_dir(
     result = runner.invoke(main.app, ["clean", "--work-dir", str(work_dir)])
     assert result.exit_code == 0, result.output
     assert not work_dir.exists()
+    assert "Deleted 3 items (including hidden)" in result.stdout
+    assert "Space reclaimed: 0.0 GB" in result.stdout
+    assert "DRY RUN" not in result.stdout
+
+
+def test_clean_dry_run_keeps_the_work_dir(
+    tmp_path: pathlib.Path, git_repo: pathlib.Path
+) -> None:
+    """Ensure a dry run reports what clean would remove and removes nothing."""
+    del git_repo
+    work_dir = tmp_path / "cache"
+    (work_dir / "runs").mkdir(parents=True)
+    (work_dir / "runs" / "export.csv").write_bytes(b"x" * 1024**2)
+    result = runner.invoke(
+        main.app, ["clean", "--dry-run", "--work-dir", str(work_dir)]
+    )
+    assert result.exit_code == 0, result.output
+    assert (work_dir / "runs" / "export.csv").exists()
+    assert result.stdout.splitlines() == [
+        "=== DRY RUN PREVIEW ===",
+        "Deleted 1 items (including hidden)",
+        "Space reclaimed: 0.001 GB",
+    ]
+
+
+def test_clean_dry_run_refuses_an_unrelated_folder(
+    tmp_path: pathlib.Path, git_repo: pathlib.Path
+) -> None:
+    """Ensure a dry run refuses a folder that clean would refuse."""
+    del git_repo
+    (tmp_path / "documents").mkdir()
+    (tmp_path / "documents" / "thesis.pdf").write_text("x")
+    result = runner.invoke(
+        main.app, ["clean", "-n", "--work-dir", str(tmp_path / "documents")]
+    )
+    assert result.exit_code == 2
+    assert "does not look like a bna-bench work directory" in result.output
+
+
+def test_clean_quiet_prints_no_report(
+    tmp_path: pathlib.Path, git_repo: pathlib.Path
+) -> None:
+    """Ensure the quiet mode removes the work directory without a report."""
+    del git_repo
+    work_dir = tmp_path / "cache"
+    (work_dir / "runs").mkdir(parents=True)
+    result = runner.invoke(main.app, ["clean", "-q", "--work-dir", str(work_dir)])
+    assert result.exit_code == 0, result.output
+    assert not work_dir.exists()
+    assert not result.stdout
 
 
 def test_clean_empty_work_dir(tmp_path: pathlib.Path, git_repo: pathlib.Path) -> None:
@@ -623,6 +673,7 @@ def test_clean_empty_work_dir(tmp_path: pathlib.Path, git_repo: pathlib.Path) ->
     del git_repo
     result = runner.invoke(main.app, ["clean", "--work-dir", str(tmp_path / "none")])
     assert result.exit_code == 0, result.output
+    assert "Deleted 0 items (including hidden)" in result.stdout
     (tmp_path / "empty").mkdir()
     result = runner.invoke(main.app, ["clean", "--work-dir", str(tmp_path / "empty")])
     assert result.exit_code == 0, result.output

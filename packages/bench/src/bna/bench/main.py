@@ -26,6 +26,7 @@ lazy from bna.bench import (
     trees,
     workdir,
 )
+lazy from bna.lib import file_utils
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -292,13 +293,37 @@ def run(
 
 
 @app.command()
-def clean(work_dir: WorkDir = None) -> None:
+def clean(
+    work_dir: WorkDir = None,
+    *,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", "-n", help="Report what would be removed."),
+    ] = False,
+    quiet: Annotated[
+        bool,
+        typer.Option("--quiet", "-q", help="Print no report."),
+    ] = False,
+) -> None:
     """Remove the trees, runs and prepared inputs of the work directory."""
     folder = work_dir or workdir.default_work_dir()
+    progress(f"Cleaning {folder}...")
     try:
-        trees.clean(folder, trees.repo_root())
+        trees.check_work_dir(folder)
+        if folder.exists():
+            preview = file_utils.delete_folder_contents_safe(
+                folder, include_hidden=True, dry_run=True
+            )
+            item_count, space_gb = preview.total_item_count, preview.space_gb
+        else:
+            item_count, space_gb = 0, 0.0
+        if not dry_run:
+            trees.clean(folder, trees.repo_root())
     except trees.TreeError as e:
         raise fail(str(e)) from e
     except OSError as e:
         raise fail(describe(e)) from e
-    progress(f"Removed {folder}")
+    if not quiet:
+        common.echo_cleaning_report(
+            item_count, space_gb, dry_run=dry_run, include_hidden=True
+        )

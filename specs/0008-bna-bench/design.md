@@ -93,7 +93,7 @@ bna-bench run CANDIDATE [COUNTRY CITY [REGION] [FIPS_CODE]]
     [--database-url URL]        env var: DATABASE_URL
     [--format auto|rich|markdown]   default: auto
 
-bna-bench clean [--work-dir PATH]
+bna-bench clean [--work-dir PATH] [--dry-run] [--quiet]
 ```
 
 `--lodes-year` and `--with-parts` reuse the `Annotated` types of
@@ -358,6 +358,7 @@ def repo_root(cwd: Path | None = None) -> Path            # git rev-parse --show
 def resolve(ref: str, repo: Path) -> Commit               # git rev-parse --verify --quiet <ref>^{commit}
 def check_ancestor(baseline: Commit, candidate: Commit, repo: Path) -> None  # git merge-base --is-ancestor
 def ensure_tree(commit: Commit, work_dir: Path, repo: Path, log: Path) -> Path  # the tree's bna executable
+def check_work_dir(work_dir: Path) -> None                 # refuse a folder holding anything else
 def clean(work_dir: Path, repo: Path) -> None
 ```
 
@@ -372,6 +373,11 @@ def clean(work_dir: Path, repo: Path) -> None
 - `clean`: `git worktree remove --force` every `trees/<sha>` directory, then
   `git worktree prune`, then delete the work directory. It only touches
   worktrees under `<work-dir>/trees/`.
+- The `clean` command then prints the report of `bna cache clean`
+  (`bna.cli.common.echo_cleaning_report`): the number of entries of the work
+  directory and the space they took, measured before removing them. `--dry-run`
+  checks the folder (`check_work_dir`) and prints that report under a preview
+  header without removing anything; `--quiet` prints no report.
 - No function runs `git checkout`, `git stash` or anything else on the user's
   working tree (Requirement 6.2), and none fetches (Requirement 5.3).
 

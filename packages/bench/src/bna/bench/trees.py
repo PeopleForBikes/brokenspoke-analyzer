@@ -290,22 +290,18 @@ def registered_worktrees(repo: pathlib.Path) -> set[pathlib.Path]:
     }
 
 
-def clean(work_dir: pathlib.Path, repo: pathlib.Path) -> None:
+def check_work_dir(work_dir: pathlib.Path) -> None:
     """
-    Remove every tree of the work directory, then the work directory itself.
+    Refuse a folder holding anything but the bench's own folders.
 
-    Only the worktrees under ``<work-dir>/trees/`` are removed; the
-    repository's other worktrees are left alone. A work directory holding
-    anything but the bench's own folders is refused, so that a mistyped
-    ``--work-dir`` cannot delete an unrelated folder.
+    A missing folder passes. This keeps a mistyped ``--work-dir`` from
+    deleting an unrelated folder.
 
     Parameters:
         work_dir: the work directory.
-        repo: the repository.
 
     Raises:
-        TreeError: the folder is not a bench work directory, or a worktree
-            cannot be removed; the rest of the work directory is then kept.
+        TreeError: the folder is not a bench work directory.
     """
     if not work_dir.exists():
         return
@@ -319,6 +315,27 @@ def clean(work_dir: pathlib.Path, repo: pathlib.Path) -> None:
             f"{work_dir} does not look like a bna-bench work directory (it holds "
             f"{', '.join(unexpected[:5])}); nothing was removed"
         )
+
+
+def clean(work_dir: pathlib.Path, repo: pathlib.Path) -> None:
+    """
+    Remove every tree of the work directory, then the work directory itself.
+
+    Only the worktrees under ``<work-dir>/trees/`` are removed; the
+    repository's other worktrees are left alone. A work directory holding
+    anything but the bench's own folders is refused (see `check_work_dir`).
+
+    Parameters:
+        work_dir: the work directory.
+        repo: the repository.
+
+    Raises:
+        TreeError: the folder is not a bench work directory, or a worktree
+            cannot be removed; the rest of the work directory is then kept.
+    """
+    check_work_dir(work_dir)
+    if not work_dir.exists():
+        return
     trees = work_dir / TREES
     if trees.is_dir():
         for tree in sorted(p for p in trees.iterdir() if p.is_dir()):
