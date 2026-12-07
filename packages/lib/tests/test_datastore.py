@@ -19,6 +19,8 @@ from bna.lib import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncIterator
+
     import aiohttp
 
 
@@ -115,7 +117,7 @@ class ServedContent:
     def __init__(self, content: bytes) -> None:
         self._content = content
 
-    async def iter_chunked(self, _size: int):
+    async def iter_chunked(self, _size: int) -> AsyncIterator[bytes]:
         yield self._content
 
 
@@ -149,7 +151,9 @@ def stores(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
     return data_dir, cache_dir
 
 
-def custom_store(data_dir: pathlib.Path, cache_dir: pathlib.Path):
+def custom_store(
+    data_dir: pathlib.Path, cache_dir: pathlib.Path
+) -> datastore.BNADataStore:
     return datastore.BNADataStore(
         data_dir, datastore.CacheType.CUSTOM, custom_dir=cache_dir
     )
