@@ -5,9 +5,7 @@ looks like a bug unless you know it is deliberate, traps in the libraries and
 tools, and what worked. Each entry says what the rule is, how it was caught, and
 what it cost.
 
-Status: complete for tasks 1-7; task 8 checks `just ci` and the Northfield run,
-the database stages (`import`, `compute`, `export` without the cache) are still
-to run. Keep it current as the code changes.
+Status: complete for tasks 1-8; keep it current as the code changes.
 
 ## 1. Behavior that does not survive a naive implementation
 

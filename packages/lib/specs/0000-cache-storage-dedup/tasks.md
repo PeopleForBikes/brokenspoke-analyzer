@@ -176,7 +176,7 @@ and are not part of this plan.
 
     - _Requirements: 6.1, 6.2_
 
-- [ ] 8. Checkpoint - end to end
+- [x] 8. Checkpoint - end to end
   - Run `just ci`; everything passes (the docs build included).
   - Manual check, recorded in the pull request:
 
