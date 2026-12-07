@@ -202,7 +202,7 @@ values in the options.
     see [bna cache dir](#cache)).
 
     It may be read-only, provided it already holds every file the command needs:
-    a missing file stops the command before it is downloaded.
+    a missing file stops the command with an error naming it.
 
 - `--city-speed-limit` _city-speed-limit_
 
@@ -626,7 +626,7 @@ bna run "united states" "santa rosa" "new mexico" 3570670
     see [bna cache dir](#cache)).
 
     It may be read-only, provided it already holds every file the command needs:
-    a missing file stops the command before it is downloaded.
+    a missing file stops the command with an error naming it.
 
 - `--city-speed-limit` _city-speed-limit_ <
   - Override the default speed limit (in mph).
@@ -741,7 +741,7 @@ environment.
     see [bna cache dir](#cache)).
 
     It may be read-only, provided it already holds every file the command needs:
-    a missing file stops the command before it is downloaded.
+    a missing file stops the command with an error naming it.
 
 - `--city-speed-limit` _city-speed-limit_
   - Override the default speed limit (in mph).

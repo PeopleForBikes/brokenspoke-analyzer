@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -333,6 +334,8 @@ def test_prepare_cmd_accepts_a_read_only_cache_dir(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Ensure a read-only cache directory is accepted, as the cloud uses one."""
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        pytest.skip("root ignores the permission bits")
     calls = record_prepare(monkeypatch)
     cache_dir = tmp_path / "cache"
     cache_dir.mkdir()

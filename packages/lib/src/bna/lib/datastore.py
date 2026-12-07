@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import enum
+import errno
 import pathlib
+import re
+import tempfile
 from typing import TYPE_CHECKING
 
 import aiohttp
@@ -35,7 +38,12 @@ from bna.lib.core.datasource import (
 )
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncIterable
+
     from obstore.store import ObjectStore
+
+    # What the analyzer writes into the cache: obstore accepts more.
+    PutInput = bytes | pathlib.Path | AsyncIterable[bytes]
 
 
 CHUNK_SIZE = 5 * 1024 * 1024  # 5MB
@@ -107,6 +115,52 @@ class ReadOnlyCacheError(Exception):
     """Raised when a file is missing from a cache that cannot be written."""
 
 
+# The OS error codes meaning that the file system refuses the write.
+PERMISSION_ERRNOS = frozenset({errno.EPERM, errno.EACCES, errno.EROFS})
+
+# How Rust formats an OS error, which obstore's local store only reports as text.
+RUST_OS_ERROR = re.compile(r"\(os error (\d+)\)")
+
+
+def is_permission_error(exc: BaseException) -> bool:
+    """
+    Tell whether a failed write was refused for lack of permission.
+
+    A full disk, a missing directory or a network error is not one: only a
+    store denying the write, or a read-only file system, are.
+
+    obstore's local store raises a `GenericError` carrying the OS error code in
+    its message only, formatted by Rust as `(os error 13)`.
+
+    Parameters:
+        exc: the exception raised by the write.
+
+    Returns:
+        `True` if the write was refused for lack of permission.
+
+    Example:
+        >>> import errno
+        >>> from obstore.exceptions import GenericError
+        >>> is_permission_error(PermissionError(errno.EACCES, "Permission denied"))
+        True
+        >>> is_permission_error(OSError(errno.ENOSPC, "No space left on device"))
+        False
+        >>> is_permission_error(GenericError("x: Read-only file system (os error 30)"))
+        True
+        >>> is_permission_error(GenericError("x: No space left (os error 28)"))
+        False
+    """
+    if isinstance(exc, obstore_exceptions.PermissionDeniedError):
+        return True
+    if isinstance(exc, OSError):
+        return exc.errno in PERMISSION_ERRNOS
+    if isinstance(exc, obstore_exceptions.GenericError):
+        return any(
+            int(code) in PERMISSION_ERRNOS for code in RUST_OS_ERROR.findall(str(exc))
+        )
+    return False
+
+
 class CacheType(enum.Enum):
     """Define the types of caching strategies available to retrieve store artifacts."""
 
@@ -141,8 +195,8 @@ class BNADataStore:
         If a mirror is specified, it is used instead of the original URL.
 
         The cache may be read-only, as long as it already holds every file it
-        is asked for: a missing file raises `ReadOnlyCacheError` before it is
-        downloaded.
+        is asked for: a missing file raises `ReadOnlyCacheError` as soon as its
+        write is refused, before its content is downloaded.
 
         Downloads failing with a transient error (see `is_retryable`) are
         retried up to `retries` times, waiting `retry_delay` seconds before the
@@ -176,17 +230,14 @@ class BNADataStore:
         # Create the cache store based on the selected strategy.
         match cache_type:
             case CacheType.NONE:
-                self.cache_dir = path
+                url = f"file://{path}"
             case CacheType.USER_CACHE:
-                self.cache_dir = file_utils.get_user_cache_dir()
+                url = f"file://{file_utils.get_user_cache_dir()}"
             case CacheType.CUSTOM:
                 if not custom_dir:
                     raise ValueError("a custom directory must be specified")
-                self.cache_dir = custom_dir
-        self.cache = from_url(
-            f"file://{self.cache_dir}",
-            client_options=client_options,
-        )  # ty:ignore[no-matching-overload]
+                url = f"file://{custom_dir}"
+        self.cache = from_url(url, client_options=client_options)  # ty:ignore[no-matching-overload]
 
         # Set the mirror if any was provided.
         self.mirror = mirror
@@ -199,19 +250,17 @@ class BNADataStore:
         """Check whether a file already exists in the data store."""
         return exists(self.store, path)
 
-    async def ensure_cache_writable(self, path: str) -> None:
+    async def put_to_cache(self, path: str, data: PutInput) -> None:
         """
-        Ensure a missing file can be written into the cache.
-
-        Writes then deletes an empty file next to `path`. A write attempt is the
-        only reliable signal: `os.access` sees neither a read-only volume behind
-        a read-write mount nor a storage backend that refuses writes.
+        Write a missing file into the cache.
 
         Parameters:
             path: the cache path of the missing file.
+            data: the content of the file.
 
         Raises:
-            ReadOnlyCacheError: if the cache refuses the write.
+            ReadOnlyCacheError: if the cache refuses the write for lack of
+                permission (see `is_permission_error`).
 
         Example:
             >>> import asyncio, pathlib, tempfile
@@ -219,19 +268,19 @@ class BNADataStore:
             >>> data_dir = pathlib.Path(tempfile.mkdtemp())
             >>> store = BNADataStore(data_dir, CacheType.NONE)
             >>> store.cache = MemoryStore()
-            >>> asyncio.run(store.ensure_cache_writable("census/file.zip"))
-            >>> store.cache.list().collect()
-            []
+            >>> asyncio.run(store.put_to_cache("census/file.zip", b"zip"))
+            >>> store.is_cached("census/file.zip")
+            True
         """
-        probe = f"{path}.write-check"
         try:
-            await self.cache.put_async(probe, b"")
+            await self.cache.put_async(path, data)
         except (obstore_exceptions.BaseError, OSError) as exc:
-            raise ReadOnlyCacheError(
-                f"`{path}` is missing from the cache `{self.cache_dir}`, "
-                f"which is read-only: it cannot be fetched ({exc})"
-            ) from exc
-        await self.cache.delete_async(probe)
+            if is_permission_error(exc):
+                raise ReadOnlyCacheError(
+                    f"`{path}` is missing from the cache {self.cache!r}, "
+                    f"which cannot be written: {exc}"
+                ) from exc
+            raise
 
     async def copy_to_store(
         self,
@@ -298,8 +347,8 @@ class BNADataStore:
         Nothing is written to the cache when the file is already there.
 
         Raises:
-            ReadOnlyCacheError: if the file is missing and the cache cannot be
-                written, before anything is downloaded.
+            ReadOnlyCacheError: if the file is missing and the cache refuses
+                its write, which is not retried.
             aiohttp.ClientError: if the download fails with a non-retryable
                 error, or if it still fails after all the retries.
             TimeoutError: if the download still times out after all the
@@ -312,7 +361,6 @@ class BNADataStore:
             return
 
         # If not, download it from the url and store it into the cache data store.
-        await self.ensure_cache_writable(path)
         attempt = 0
         while True:
             try:
@@ -336,11 +384,21 @@ class BNADataStore:
         url: str,
         path: str,
     ) -> None:
-        """Download a file into the cache, removing any partial artifact on error."""
+        """
+        Download a file into the cache, removing any partial artifact on error.
+
+        A cache refusing the write fails on the first chunk: nothing more is
+        downloaded, and nothing is left to remove.
+
+        Raises:
+            ReadOnlyCacheError: if the cache refuses the write.
+        """
         async with session.get(url) as resp:
             resp.raise_for_status()
             try:
-                await self.cache.put_async(path, resp.content.iter_chunked(CHUNK_SIZE))
+                await self.put_to_cache(path, resp.content.iter_chunked(CHUNK_SIZE))
+            except ReadOnlyCacheError:
+                raise
             except (
                 aiohttp.ClientError,
                 obstore_exceptions.BaseError,
@@ -405,7 +463,7 @@ class BNADataStore:
         # Check whether the file already exists in the cache.
         if not self.is_cached(path):
             logger.debug(f"Putting file {file} into the cache at {path}")
-            await self.cache.put_async(path, file)
+            await self.put_to_cache(path, file)
         else:
             logger.debug(f"{path} was cached")
 
@@ -505,6 +563,42 @@ class BNADataStore:
         await self.fetch_from_source(session, s, cache_only=cache_only)
         return pathlib.Path(s.urls[0].name)
 
+    async def cache_city_boundary(
+        self,
+        boundary_gdf: geopandas.GeoDataFrame,
+        cached_boundary_files: list[pathlib.Path],
+    ) -> None:
+        """
+        Export a city boundary into the cache, as a shapefile and as GeoJSON.
+
+        The files are exported to a temporary directory first, so that the
+        cache is only written through `put_to_cache`, which reports a read-only
+        cache.
+
+        The boundary files all share the same directory and the same stem.
+
+        Parameters:
+            boundary_gdf: the city boundary.
+            cached_boundary_files: the cache paths of the boundary files.
+
+        Raises:
+            ReadOnlyCacheError: if one of the files is missing from the cache
+                and the cache refuses its write.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            export_dir = pathlib.Path(tmp)
+            boundary_file = export_dir / cached_boundary_files[0].stem
+            boundary_shapefile = boundary_file.with_suffix(".shp")
+            logger.debug(f"Exporting boundary shapefile to {boundary_shapefile}")
+            boundary_gdf.to_file(boundary_shapefile, encoding="utf-8")
+            boundary_geojson_file = boundary_file.with_suffix(".geojson")
+            logger.debug(f"Exporting boundary geojson file to {boundary_geojson_file}")
+            boundary_gdf.to_file(boundary_geojson_file)
+
+            for f in cached_boundary_files:
+                if not self.is_cached(str(f)):
+                    await self.put_to_cache(str(f), export_dir / f.name)
+
     async def download_city_boundaries(
         self,
         session: aiohttp.ClientSession,
@@ -541,13 +635,6 @@ class BNADataStore:
             for f in cached_boundary_files:
                 await self.copy_to_store(str(f), f.name)
             return
-
-        # Prepare the "boundaries" folder in the cache, failing early if the
-        # cache is read-only.
-        await self.ensure_cache_writable(
-            str(cache_path / boundary_file_name_stem.with_suffix(".shp"))
-        )
-        prefix.mkdir(parents=True, exist_ok=True)
 
         # Check if the city is outside of the US.
         if fips_code is None or fips_code == constant.DEFAULT_CITY_FIPS_CODE:
@@ -600,18 +687,9 @@ class BNADataStore:
                         f"Subdivision datasets with state FIPS code: {state_fips}"
                     )
 
-        # Export the city boundary dataframe to shapefile into the data store.
-        boundary_file = prefix / boundary_file_name_stem
-        boundary_shapefile = boundary_file.with_suffix(".shp")
-        logger.debug(f"Copying boundary shapefile to {boundary_shapefile}")
-        boundary_gdf.to_file(boundary_shapefile, encoding="utf-8")
+        await self.cache_city_boundary(boundary_gdf, cached_boundary_files)
 
-        # Export the city boundary dataframe to geojson into the data store.
-        boundary_geojson_file = boundary_file.with_suffix(".geojson")
-        logger.debug(f"Copying boundary geojson file to {boundary_geojson_file}")
-        boundary_gdf.to_file(boundary_geojson_file)
-
-        # Put the files into the store.
-        for ext in extensions:
-            f = boundary_file_name_stem.with_suffix(ext)
-            await self.put(str(f), prefix / f, cache_only=cache_only)
+        # Copy the boundary files to the store if needed.
+        if not cache_only:
+            for f in cached_boundary_files:
+                await self.copy_to_store(str(f), f.name)
