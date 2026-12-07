@@ -171,3 +171,14 @@ def test_osm_adapter_validate_rejects_a_mismatching_region_file(
         adapter.validate(tmp_path)
     assert region_file.read_bytes() == b"corrupted"
     assert (tmp_path / adapter.files[1].name).exists()
+
+
+def test_osm_adapter_validate_uses_the_downloaded_file_names(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Ensure validation reads the files named after the URLs, not pyrosm's name."""
+    # pyrosm names this dataset "newyorkcity.osm.pbf", but serves NewYork.osm.pbf.
+    adapter = datasource.OSMAdapter("newyorkcity")
+    assert [f.name for f in adapter.files] == ["NewYork.osm.pbf", "NewYork.osm.pbf.md5"]
+    write_region_files(tmp_path, adapter)
+    adapter.validate(tmp_path)

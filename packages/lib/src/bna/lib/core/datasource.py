@@ -456,9 +456,9 @@ class OSMAdapter(SourceAdapter):
             >>>     _ = folder.joinpath(adapter.files[1].name).write_text(md5)
             >>>     adapter.validate(folder)
         """
-        ds = self.get_dataset()
-        region_file = datastore / ds["name"]
-        region_file_md5 = region_file.with_suffix(f"{region_file.suffix}.md5")
+        # Use the names of the downloaded files, like the data store does: for a
+        # few regions, pyrosm's dataset name differs from its URL's file name.
+        region_file, region_file_md5 = (datastore / f.name for f in self.files)
         if not region_file_md5.exists():
             raise ValueError(f"missing checksum file: {region_file_md5}")
         if not utils.file_checksum_ok(region_file, region_file_md5):

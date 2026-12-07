@@ -126,13 +126,16 @@ name has no leading underscore (team convention).
 
 Unchanged signature: `validate(self, datastore: pathlib.Path)`. The argument is
 now the directory the region file is read from (cache `osm/` folder or data
-directory), not necessarily the data store. One change: before comparing the
-checksum, raise `ValueError(f"missing checksum file: {region_file_md5}")` when
-the checksum file does not exist (requirement 2.2). Today `file_checksum_ok`
-would raise a bare `FileNotFoundError` from `read_text`. The mismatch error
-already names the full path (`invalid OSM region file: {region_file}`,
-requirement 3.2). `validate` only reads, so a mismatch leaves the cache intact
-(requirement 3.3).
+directory), not necessarily the data store. Two changes. First, it takes both
+file names from `self.files`, the URLs' file names, as `download_osm_data` does,
+instead of pyrosm's dataset `name`: they differ for at least one region
+(`newyorkcity`), and `validate` would look for a file never fetched. Second,
+before comparing the checksum, raise
+`ValueError(f"missing checksum file: {region_file_md5}")` when the checksum file
+does not exist (requirement 2.2). Today `file_checksum_ok` would raise a bare
+`FileNotFoundError` from `read_text`. The mismatch error already names the full
+path (`invalid OSM region file: {region_file}`, requirement 3.2). `validate`
+only reads, so a mismatch leaves the cache intact (requirement 3.3).
 
 ### `prepare_` (`packages/cli/src/bna/cli/prepare.py:144-156`)
 

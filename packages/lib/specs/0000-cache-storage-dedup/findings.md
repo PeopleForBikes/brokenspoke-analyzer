@@ -55,6 +55,22 @@ files it reads.
 **Cost**: none; it explains why removing the region path assertion would leave
 the snapshot test green on a regression of this feature.
 
+### 1.3 pyrosm's dataset name is not always the downloaded file's name
+
+`OSMAdapter.files` names the files after the URLs
+(`packages/lib/src/bna/lib/core/datasource.py:359`), while `validate` used
+pyrosm's dataset `name`. They match for almost every region, but not for
+`newyorkcity`: pyrosm names it `newyorkcity.osm.pbf` and serves
+`NewYork.osm.pbf`. `validate` then looked for a file that was never fetched, and
+the new missing-checksum check reported the wrong file. `validate` now takes
+both names from `self.files` (`datasource.py:461`), like `download_osm_data`.
+
+**Caught by**: the spec review, which compared both names across the 432 pyrosm
+sources; `test_osm_adapter_validate_uses_the_downloaded_file_names` covers it.
+
+**Cost**: none shipped; pre-existing (the old code failed with a bare
+`FileNotFoundError`), made misleading by the new message.
+
 ## 2. Library and tooling traps
 
 ### 2.1 Docstring sections are plain reST: no wrapped lines in multi-item lists
@@ -93,6 +109,22 @@ in the docs build.
 `packages/lib/tests/core/test_analysis.py:37`), and the warm-cache fixtures do
 the same (`packages/cli/tests/test_prepare.py`, `write_boundary` and
 `write_us_sources`).
+
+### 2.3 Prettier breaks MyST colon fences; the docs build does not notice
+
+`npx prettier --write --prose-wrap always` rewraps a `:::{note}` block as prose:
+the closing `:::` joins the last text line, so the fence never closes. MyST then
+puts the rest of the page inside the note and turns its headings into rubrics,
+and `just docs` builds without a warning. It happened to the note in
+`docs/source/how-to/custom-input-files.md`, which now uses a backtick fence
+(` ```{note} `, line 111) that Prettier leaves alone, like
+`docs/source/workflow.md:55`. The other option is `<!-- prettier-ignore -->`
+before the fence, as in `docs/source/commands.md:259`.
+
+**Caught by**: the spec review, which rendered the page and found the four last
+headings missing from the table of contents.
+
+**Cost**: four sections of a published page would have been lost silently.
 
 ## 3. Method — what actually worked
 

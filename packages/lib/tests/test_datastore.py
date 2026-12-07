@@ -225,6 +225,25 @@ async def test_download_osm_data_rejects_a_corrupt_cached_region_file(
 
 
 @pytest.mark.asyncio
+async def test_download_osm_data_rejects_a_corrupt_user_provided_region_file(
+    stores: tuple[pathlib.Path, pathlib.Path],
+) -> None:
+    """Ensure a corrupt region file in the data store fails and is left as is."""
+    data_dir, cache_dir = stores
+    write_region_files(data_dir, b"corrupted")
+    write_region_files(cache_dir / "osm")
+    before = file_contents(data_dir), file_contents(cache_dir)
+    session = cast("aiohttp.ClientSession", NoDownloadSession())
+
+    region_file = data_dir / REGION_FILE
+    with pytest.raises(
+        ValueError, match=re.escape(f"invalid OSM region file: {region_file}")
+    ):
+        await custom_store(data_dir, cache_dir).download_osm_data(session, REGION)
+    assert (file_contents(data_dir), file_contents(cache_dir)) == before
+
+
+@pytest.mark.asyncio
 async def test_download_osm_data_without_cache_reads_from_the_data_dir(
     tmp_path: pathlib.Path,
 ) -> None:

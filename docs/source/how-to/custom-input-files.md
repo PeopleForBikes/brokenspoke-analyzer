@@ -108,9 +108,11 @@ file. It then takes precedence over the cached one, and nothing is downloaded:
 ├── massachusetts-latest.osm.pbf.md5
 ```
 
-:::{note} A region file left in the data directory by an older version of the
-analyzer is used the same way. You can delete it, along with its checksum file,
-to reclaim disk space: the next run reads the cached one instead. :::
+```{note}
+A region file left in the data directory by an older version of the analyzer is
+used the same way. You can delete it, along with its checksum file, to reclaim
+disk space: the next run reads the cached one instead.
+```
 
 ### Clipped city file
 
