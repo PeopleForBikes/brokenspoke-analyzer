@@ -306,6 +306,7 @@ directory.
   cache path, so "delete the copied archive" deletes the cache's file.
   `utils.unzip` follows the same `resolve()`-then-`unlink()` pattern; census
   passes `delete_after=False`, which is the only reason the census zip survived.
+- Tracked in #1333.
 - Each run then re-downloads the LODES files on a cache miss, links them and
   deletes them again. The St. Louis Park run did exactly that. The next mode
   (clone) found the cache miss and downloaded both files again from
@@ -541,15 +542,15 @@ Do the parts that live in the download and `prepare` layer in v4 (or as soon as
 v4 allows). Leave the parts that only serve the PostgreSQL import to v5, where
 reading in place comes with the rewrite (§5.11).
 
-| §8 step                         | Layer            | Survives v5? | When           | Per Minnesota run |
-| ------------------------------- | ---------------- | ------------ | -------------- | ----------------: |
-| 1. `gunzip`/`unzip` fix         | download/prepare | yes          | v4             |                 — |
-| 2. Read the `.pbf` in place     | prepare (osmium) | yes          | v4             |           −280 MB |
-| 3. Cache extracted census       | cache + warmer   | **no**       | v5, read zip   |   (−530 MB in v5) |
-| 4. Stream LODES into the import | import (psql)    | **no**       | v5, read `.gz` |   (−157 MB in v5) |
-| 5. "No write to the cache" test | prepare          | yes          | v4             |                 — |
-| 6. Read-only `--cache-dir`      | CLI              | yes          | v4             |                 — |
-| 7. Clone the remaining copies   | data store       | yes          | drop           |           ~0.1 MB |
+| §8 step                            | Layer            | Survives v5? | When           | Per Minnesota run |
+| ---------------------------------- | ---------------- | ------------ | -------------- | ----------------: |
+| 1. `gunzip`/`unzip` fix (#1333)    | download/prepare | yes          | v4             |                 — |
+| 2. Read the `.pbf` in place        | prepare (osmium) | yes          | v4             |           −280 MB |
+| 3. Cache extracted census          | cache + warmer   | **no**       | v5, read zip   |   (−530 MB in v5) |
+| 4. Stream LODES into the import    | import (psql)    | **no**       | v5, read `.gz` |   (−157 MB in v5) |
+| 5. "No write to the cache" test    | prepare          | yes          | v4             |                 — |
+| 6. Read-only `--cache-dir` (#1334) | CLI              | yes          | v4             |                 — |
+| 7. Clone the remaining copies      | data store       | yes          | drop           |           ~0.1 MB |
 
 - **v4: steps 1, 2, 5, 6.** They are small and independent of PostgreSQL, and v5
   keeps them. The `.pbf` is the largest copied file (280 MB for Minnesota, 1.3
@@ -609,7 +610,7 @@ per city and OSM update, which the warmer cannot predict, §5.8).
 
 **Conditions**:
 
-1. The `gunzip`/`unzip` fix lands first (§8 step 1).
+1. The `gunzip`/`unzip` fix lands first (§8 step 1, #1333).
 2. No run writes to or deletes from the cache. This is enforced by a test
    against a read-only cache (§8 step 5), and it means the cache layout must be
    complete when `bna-cache-warmer` builds it (§5.9). The code must never branch
@@ -703,8 +704,8 @@ against v5 is in §6.3: steps 1, 2, 5 and 6 for v4, steps 3 and 4 for v5 as
 read-in-place of the archives, step 7 dropped.
 
 1. **Fix `utils.gunzip` and `utils.unzip`** so they delete the path they were
-   given, never its resolved target (§5.4). It is a bug on its own. An issue
-   body is ready for it.
+   given, never its resolved target (§5.4). It is a bug on its own, tracked in
+   #1333.
 2. **Read the state `.osm.pbf` in place**: `osmium extract` and the md5 check
    read the cache path; the `.pbf` is no longer copied. Projected: −280 MB per
    Minnesota run.
@@ -728,8 +729,8 @@ read-in-place of the archives, step 7 dropped.
 6. **Allow a read-only `--cache-dir`** (drop `writable=True`), so developers can
    reproduce the cloud setup locally, and the step 5 test can go through the
    CLI. A cache miss on a read-only cache keeps failing `prepare`, ideally with
-   an error naming the missing file. An issue body is ready for it. It is
-   independent of the rest of this list.
+   an error naming the missing file. Tracked in #1334. It is independent of the
+   rest of this list.
 7. **Use a clone instead of a byte copy** for whatever is still copied, where
    the filesystem supports it, with the copy as the fallback. It is transparent,
    since a clone behaves like a copy. After steps 2 to 4, only the boundary
