@@ -1,8 +1,16 @@
 """Test the datasource module."""
 
+from __future__ import annotations
+
+import zipfile
+from typing import TYPE_CHECKING
+
 import pytest
 
 from bna.lib.core import datasource
+
+if TYPE_CHECKING:
+    import pathlib
 
 GEOFABRIK = "https://download.geofabrik.de"
 
@@ -83,3 +91,29 @@ def test_osm_adapter_urls(region: str, expected_path: str) -> None:
     assert str(adapter.urls[0]) == expected_url
     assert str(adapter.urls[1]) == f"{expected_url}.md5"
     assert adapter.files[0].name == expected_path.rsplit("/", 1)[1]
+
+
+def test_census_adapter_prepare_keeps_archive_and_target(
+    tmp_path: pathlib.Path,
+) -> None:
+    cache = tmp_path / "cache"
+    data = tmp_path / "data"
+    cache.mkdir()
+    data.mkdir()
+    adapter = datasource.CensusAdapter("06")
+    archive = cache / adapter.files[0].name
+    with zipfile.ZipFile(archive, "w") as zipped:
+        for suffix in [".shp", ".dbf"]:
+            zipped.writestr(f"{archive.stem}{suffix}", b"blocks")
+    link = data / archive.name
+    link.symlink_to(archive)
+
+    adapter.prepare(data)
+
+    assert sorted(f.name for f in data.iterdir()) == [
+        "population.dbf",
+        "population.shp",
+        archive.name,
+    ]
+    assert link.is_symlink()
+    assert archive.is_file()

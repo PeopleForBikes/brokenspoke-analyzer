@@ -49,6 +49,9 @@ def unzip(
     ------
     FileNotFoundError
         If ``zip_file`` or ``output_dir`` does not exist.
+    zipfile.BadZipFile
+        If ``zip_file`` is not a valid or complete zip archive. It is left in
+        place, whatever ``delete_after`` says.
 
     Examples
     --------
@@ -92,15 +95,20 @@ def gunzip(
         The file to write the decompressed content to.
     delete_after : bool | None
         Whether to delete ``gzip_file`` once decompressed. A symlink is removed
-        itself and its target is left untouched. ``gzip_file`` is always deleted
-        when it is not a valid gzip file.
+        itself and its target is left untouched. ``gzip_file`` is kept when the
+        decompressed content cannot be written, and always deleted when it is
+        not a valid gzip file.
 
     Raises
     ------
     FileNotFoundError
         If ``gzip_file`` does not exist.
     RuntimeError
-        If ``gzip_file`` is not a valid or complete gzip file.
+        If ``gzip_file`` is not a valid or complete gzip file. When it is a
+        symlink, the message names the corrupt target, which must be deleted
+        before downloading it again.
+    OSError
+        If the decompressed content cannot be written to ``target``.
 
     Examples
     --------
@@ -119,25 +127,31 @@ def gunzip(
     # delete the target of a symlink.
     source = gzip_file.resolve(strict=True)
     logger.debug(f"Decompressing {gzip_file} to {target}")
-    with gzip.open(source, "rb") as f:
-        try:
+    try:
+        with gzip.open(source, "rb") as f:
             content = f.read()
-        except gzip.BadGzipFile as e:
-            delete_after = True
-            raise RuntimeError(
-                f"Bad Gzip file: {source}. Try downloading it again.",
-            ) from e
-        except EOFError as e:
-            delete_after = True
-            raise RuntimeError(
-                f"End of file error: {source}. Try downloading it again.",
-            ) from e
+    except (gzip.BadGzipFile, EOFError) as e:
+        error = (
+            "Bad Gzip file" if isinstance(e, gzip.BadGzipFile) else "End of file error"
+        )
+        # A corrupt file is useless: delete it so that the next run downloads it
+        # again. A link is deleted, but never its target, which may live in a
+        # shared or read-only cache: the user must delete it. Otherwise the next
+        # run would find it in the cache and link it again.
+        if gzip_file.is_symlink():
+            hint = "Delete it, then download it again."
         else:
-            target.resolve().write_bytes(content)
-        finally:
-            # Delete the archive, never what it links to.
-            if delete_after:
-                gzip_file.unlink(missing_ok=False)
+            hint = "Try downloading it again."
+        gzip_file.unlink()
+        raise RuntimeError(f"{error}: {source}. {hint}") from e
+
+    # Write the content before deleting the archive: if writing fails, the
+    # archive is still there to try again.
+    target.resolve().write_bytes(content)
+
+    # Delete the archive, never what it links to.
+    if delete_after:
+        gzip_file.unlink()
 
 
 def file_checksum_ok(osm_file: pathlib.Path, osm_file_md5: pathlib.Path) -> bool:
@@ -159,13 +173,13 @@ def prepare_census_blocks(tabblk_file: pathlib.Path, output_dir: pathlib.Path) -
     """Prepare the census block files to match our naming convention."""
     # Unzip it.
     output_dir = output_dir.resolve()
-    unzip(tabblk_file.resolve(strict=True), output_dir, delete_after=False)
+    unzip(tabblk_file, output_dir, delete_after=False)
 
     # Rename the tabulation block files to "population".
-    # But keep the original file.s
-    tabblk2020_files = output_dir.glob(f"{tabblk_file.stem}.*")
-    for file in tabblk2020_files:
-        file.rename(output_dir / f"population{file.suffix}")
+    # But keep the original archive.
+    for file in output_dir.glob(f"{tabblk_file.stem}.*"):
+        if file.name != tabblk_file.name:
+            file.rename(output_dir / f"population{file.suffix}")
 
 
 def normalize_unicode_name(value: str, separator: str = " ") -> str:

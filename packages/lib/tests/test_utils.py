@@ -154,9 +154,10 @@ def test_gunzip_corrupt_regular_file_is_deleted(
     archive = tmp_path / "jobs.csv.gz"
     archive.write_bytes(payload)
 
-    with pytest.raises(RuntimeError, match=message):
+    with pytest.raises(RuntimeError, match=message) as error:
         utils.gunzip(archive, tmp_path / "jobs.csv", delete_after=False)
 
+    assert "Try downloading it again" in str(error.value)
     assert not archive.exists()
 
 
@@ -178,8 +179,53 @@ def test_gunzip_corrupt_symlink_keeps_target(
     link = data / "jobs.csv.gz"
     link.symlink_to(archive)
 
-    with pytest.raises(RuntimeError, match=message):
+    with pytest.raises(RuntimeError, match=message) as error:
         utils.gunzip(link, data / "jobs.csv", delete_after=False)
 
+    # The message names the corrupt target, which must be deleted by hand: the
+    # next run would otherwise link it again.
+    assert f"{archive.resolve()}. Delete it" in str(error.value)
     assert not link.is_symlink()
+    assert archive.is_file()
+
+
+def test_gunzip_failed_write_keeps_archive(tmp_path: pathlib.Path) -> None:
+    archive = make_gzip(tmp_path / "jobs.csv.gz")
+    target = tmp_path / "missing" / "jobs.csv"
+
+    with pytest.raises(FileNotFoundError):
+        utils.gunzip(archive, target)
+
+    assert archive.is_file()
+
+
+def test_unzip_corrupt_archive_raises(tmp_path: pathlib.Path) -> None:
+    archive = tmp_path / "blocks.zip"
+    archive.write_bytes(b"not a zip file")
+
+    with pytest.raises(zipfile.BadZipFile):
+        utils.unzip(archive, tmp_path)
+
+    assert archive.is_file()
+
+
+def test_prepare_census_blocks_keeps_archive_and_target(
+    cache_and_data: tuple[pathlib.Path, pathlib.Path],
+) -> None:
+    cache, data = cache_and_data
+    archive = cache / "tl_2020_06_tabblock20.zip"
+    with zipfile.ZipFile(archive, "w") as zipped:
+        for suffix in [".shp", ".dbf"]:
+            zipped.writestr(f"tl_2020_06_tabblock20{suffix}", CONTENT)
+    link = data / archive.name
+    link.symlink_to(archive)
+
+    utils.prepare_census_blocks(link, data)
+
+    assert sorted(f.name for f in data.iterdir()) == [
+        "population.dbf",
+        "population.shp",
+        "tl_2020_06_tabblock20.zip",
+    ]
+    assert link.is_symlink()
     assert archive.is_file()
