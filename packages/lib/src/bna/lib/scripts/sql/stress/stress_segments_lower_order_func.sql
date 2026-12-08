@@ -11,8 +11,7 @@ SELECT CASE
     -- protected bike lane
     WHEN bike_infra = 'track' THEN 1
     -- everything else follows the shared-lane rule
-    WHEN lanes > 1 OR speed_limit > 25 THEN 3 
-        ELSE 1
-    END;
+    WHEN lanes > 1 OR speed_limit > 25 THEN 3
+    ELSE 1
 END;
 $$;
