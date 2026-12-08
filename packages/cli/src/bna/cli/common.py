@@ -54,7 +54,7 @@ CacheDir = Annotated[
         exists=True,
         resolve_path=True,
         readable=True,
-        help="path to the cache directory (may be read-only)",
+        help="path to the cache directory",
     ),
 ]
 City = Annotated[str, typer.Argument()]
