@@ -18,6 +18,9 @@ CREATE TABLE generated.neighborhood_retail (
 );
 
 -- insert
+-- The geometries are clustered in osm_id order: the order of the clusters,
+-- and so the id each one gets, follows the order of the input geometries,
+-- which would otherwise be the physical order of the rows.
 INSERT INTO generated.neighborhood_retail (
     geom_poly
 )
@@ -28,9 +31,15 @@ SELECT
                 unnest(
                     ST_ClusterWithin(
                         (
-                            SELECT array_agg(geom)
+                            SELECT
+                                array_agg(
+                                    combined.geom
+                                    ORDER BY combined.osm_id, combined.geom
+                                )
                             FROM (
-                                SELECT way AS geom
+                                SELECT
+                                    osm_id,
+                                    way AS geom
                                 FROM neighborhood_osm_full_polygon
                                 WHERE
                                     landuse = 'retail'
@@ -42,7 +51,9 @@ SELECT
 
                                 UNION ALL
 
-                                SELECT ST_Buffer(way, 10) AS geom
+                                SELECT
+                                    osm_id,
+                                    ST_Buffer(way, 10) AS geom
                                 FROM neighborhood_osm_full_point
                                 WHERE
                                     shop IS NOT NULL
@@ -75,6 +86,7 @@ SET blockid20 = array((
     SELECT cb.geoid20
     FROM neighborhood_census_blocks AS cb
     WHERE ST_Intersects(neighborhood_retail.geom_poly, cb.geom)
+    ORDER BY cb.geoid20
 ));
 
 -- block index

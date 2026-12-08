@@ -20,6 +20,9 @@ CREATE TABLE generated.neighborhood_parks (
 );
 
 -- insert polygons
+-- The geometries are clustered in osm_id order: the order of the clusters,
+-- and so the id each one gets, follows the order of the input geometries,
+-- which would otherwise be the physical order of the rows.
 INSERT INTO generated.neighborhood_parks (
     geom_poly
 )
@@ -27,7 +30,12 @@ SELECT
     ST_Multi(
         ST_Buffer(
             ST_CollectionExtract(
-                unnest(ST_ClusterWithin(way, :cluster_tolerance)), 3
+                unnest(
+                    ST_ClusterWithin(
+                        way, :cluster_tolerance ORDER BY osm_id, way
+                    )
+                ),
+                3
             ),
             0
         )
@@ -50,6 +58,8 @@ CREATE INDEX sidx_neighborhood_parks_geomply ON neighborhood_parks USING gist (
 ANALYZE neighborhood_parks (geom_poly);
 
 -- insert points
+-- The rows are inserted in osm_id order, so that each one always gets the
+-- same id.
 INSERT INTO generated.neighborhood_parks (
     osm_id, park_name, geom_pt
 )
@@ -68,7 +78,8 @@ AND NOT EXISTS (
     SELECT 1
     FROM neighborhood_parks AS s
     WHERE ST_Intersects(s.geom_poly, neighborhood_osm_full_point.way)
-);
+)
+ORDER BY osm_id, way;
 
 -- index
 CREATE INDEX sidx_neighborhood_parks_geompt ON neighborhood_parks USING gist (
@@ -84,6 +95,7 @@ SET blockid20 = array((
     WHERE
         ST_Intersects(neighborhood_parks.geom_poly, cb.geom)
         OR ST_Intersects(neighborhood_parks.geom_pt, cb.geom)
+    ORDER BY cb.geoid20
 ));
 
 -- block index
