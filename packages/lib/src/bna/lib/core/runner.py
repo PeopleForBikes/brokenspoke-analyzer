@@ -170,8 +170,26 @@ def run_docker_info() -> typing.Any:
     return json.loads(docker_info.stdout)
 
 
-def run_pgsql2shp(database_url: str, filename: pathlib.Path, table: str) -> None:
-    """Dump a PostGIS table into a shapefile."""
+def run_pgsql2shp(
+    database_url: str,
+    filename: pathlib.Path,
+    table: str,
+    query: str | None = None,
+) -> None:
+    """
+    Dump a PostGIS table into a shapefile.
+
+    pgsql2shp copies the result of a query into a temporary table before
+    PostGIS 3.7, and reads it as a subquery since: either way the rows keep the
+    order of the query, and the `.prj` file gets the SRID of the exported
+    geometries.
+
+    Parameters:
+        database_url: URL of the database to dump from.
+        filename: path of the shapefile to write.
+        table: table to dump; also selects the field map renaming its columns.
+        query: `SELECT` to dump instead of the whole table (to sort its rows).
+    """
     # Parse the database connection string.
     urlparts = urllib.parse.urlparse(database_url)
 
@@ -193,7 +211,7 @@ def run_pgsql2shp(database_url: str, filename: pathlib.Path, table: str) -> None
             "-f",
             str(filename),
             str(urlparts.path[1:]),
-            table,
+            query or table,
         ]
         run(pgsql2shp_cmd)
 
@@ -201,9 +219,9 @@ def run_pgsql2shp(database_url: str, filename: pathlib.Path, table: str) -> None
 def run_ogr2ogr_geojson_export(
     database_url: str,
     filename: pathlib.Path,
-    table: str,
+    query: str,
 ) -> None:
-    """Dump a table into a GeoJSON file."""
+    """Dump the result of a `SELECT` query into a GeoJSON file."""
     urlparts = urllib.parse.urlparse(database_url)
     ogr2ogr_cmd = [
         "ogr2ogr",
@@ -218,6 +236,6 @@ def run_ogr2ogr_geojson_export(
             f"password={urlparts.password} dbname={urlparts.path[1:]}"
         ),
         "-sql",
-        f"select * from {table}",
+        query,
     ]
     run(ogr2ogr_cmd)

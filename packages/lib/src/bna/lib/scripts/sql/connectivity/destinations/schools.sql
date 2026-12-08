@@ -19,6 +19,8 @@ CREATE TABLE generated.neighborhood_schools (
 );
 
 -- insert points from polygons
+-- The rows are inserted in osm_id order, so that each one always gets the
+-- same id.
 INSERT INTO generated.neighborhood_schools (
     osm_id, school_name, geom_pt, geom_poly
 )
@@ -28,7 +30,8 @@ SELECT
     ST_Centroid(way),  -- noqa: AL03
     way
 FROM neighborhood_osm_full_polygon
-WHERE amenity IN ('school', 'kindergarten');
+WHERE amenity IN ('school', 'kindergarten')
+ORDER BY osm_id, way;
 
 -- remove subareas that are mistakenly designated as amenity=school
 DELETE FROM generated.neighborhood_schools
@@ -48,6 +51,8 @@ ON neighborhood_schools USING gist (
 ANALYZE generated.neighborhood_schools (geom_poly);
 
 -- insert points
+-- The rows are inserted in osm_id order, so that each one always gets the
+-- same id.
 INSERT INTO generated.neighborhood_schools (
     osm_id, school_name, geom_pt
 )
@@ -62,7 +67,8 @@ WHERE
         SELECT 1
         FROM neighborhood_schools AS s
         WHERE ST_Intersects(s.geom_poly, neighborhood_osm_full_point.way)
-    );
+    )
+ORDER BY osm_id, way;
 
 -- index
 CREATE INDEX sidx_neighborhood_schools_geompt
@@ -79,6 +85,7 @@ SET blockid20 = array((
     WHERE
         ST_Intersects(neighborhood_schools.geom_poly, cb.geom)
         OR ST_Intersects(neighborhood_schools.geom_pt, cb.geom)
+    ORDER BY cb.geoid20
 ));
 
 -- block index

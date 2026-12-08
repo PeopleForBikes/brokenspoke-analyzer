@@ -7,11 +7,21 @@ and this project adheres to [Semantic Versioning].
 
 ## [Unreleased]
 
+### Changed
+
+- Removed the unused `tdg_id` column of `neighborhood_ways`. [#1330]
+- Numbered the paths by `road_id` and the destinations by `osm_id`. [#1330]
+
 ### Fixed
 
+- Fixed low order segment stress output so it matches the methodology. [#1163]
 - Fixed the download of the US job data when `--lodes-year` is given. [#1306]
+- Made the exports byte-identical between two runs. [#1330]
+- Fixed the duplicated `mileage` rows when computing twice. [#1330]
 
+[#1163]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306
+[#1330]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1330
 
 ## [3.3.0] - 2026-10-29
 
