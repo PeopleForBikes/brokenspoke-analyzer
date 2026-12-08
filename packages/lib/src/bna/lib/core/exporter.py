@@ -78,6 +78,36 @@ TABLE_CATALOG = {
     ],
 }
 
+# Sort the rows of every exported table, so that two runs on the same inputs
+# export byte-identical files: without an ORDER BY, PostgreSQL returns the rows
+# in whatever order its plan produces, which can change from one run to the
+# next. Each table is sorted by its primary key, or by its natural key when it
+# has none.
+EXPORT_ORDER: dict[str, tuple[str, ...]] = {
+    "mileage": ("feature_type",),
+    "neighborhood_boundary": ("gid",),
+    "neighborhood_census_blocks": ("gid",),
+    "neighborhood_colleges": ("id",),
+    "neighborhood_community_centers": ("id",),
+    "neighborhood_connected_census_blocks": ("source_blockid20", "target_blockid20"),
+    "neighborhood_dentists": ("id",),
+    "neighborhood_doctors": ("id",),
+    "neighborhood_hospitals": ("id",),
+    "neighborhood_overall_scores": ("id",),
+    "neighborhood_parks": ("id",),
+    "neighborhood_pharmacies": ("id",),
+    "neighborhood_retail": ("id",),
+    "neighborhood_schools": ("id",),
+    "neighborhood_score_inputs": ("id",),
+    "neighborhood_social_services": ("id",),
+    "neighborhood_supermarkets": ("id",),
+    "neighborhood_transit": ("id",),
+    "neighborhood_universities": ("id",),
+    "neighborhood_ways": ("road_id",),
+    "neighborhood_ways_intersections": ("int_id",),
+    "residential_speed_limit": ("state_fips_code", "city_fips_code"),
+}
+
 
 class Exporter(enum.StrEnum):
     """Define the available exporters."""
@@ -88,6 +118,30 @@ class Exporter(enum.StrEnum):
     s3_custom = "s3_custom"
     r2 = "r2"
     r2_custom = "r2_custom"
+
+
+def select_ordered(table: str) -> str:
+    """
+    Build the query that exports a table with its rows in a stable order.
+
+    Parameters:
+        table: name of a table listed in `EXPORT_ORDER`.
+
+    Returns:
+        A `SELECT` of every column of the table, sorted by its key.
+
+    Raises:
+        ValueError: the table has no entry in `EXPORT_ORDER`.
+
+    Examples:
+        >>> select_ordered("neighborhood_ways")
+        'SELECT * FROM neighborhood_ways ORDER BY road_id'
+        >>> select_ordered("residential_speed_limit").split(" ORDER BY ")[1]
+        'state_fips_code, city_fips_code'
+    """
+    if table not in EXPORT_ORDER:
+        raise ValueError(f"no export order defined for table {table!r}")
+    return f"SELECT * FROM {table} ORDER BY {', '.join(EXPORT_ORDER[table])}"
 
 
 def export_to_csv(
@@ -101,7 +155,7 @@ def export_to_csv(
         if not dbcore.table_exists(engine, table):
             continue
         csv_file = export_dir / f"{table}.csv"
-        dbcore.export_to_csv(engine, csv_file, table)
+        dbcore.export_to_csv(engine, csv_file, select_ordered(table))
 
 
 def export_to_geojson(
@@ -116,7 +170,9 @@ def export_to_geojson(
         if not dbcore.table_exists(engine, table):
             continue
         geojson_file = export_dir / f"{table}.geojson"
-        runner.run_ogr2ogr_geojson_export(database_url, geojson_file, table)
+        runner.run_ogr2ogr_geojson_export(
+            database_url, geojson_file, select_ordered(table)
+        )
 
 
 def export_to_shp(
@@ -131,7 +187,7 @@ def export_to_shp(
         if not dbcore.table_exists(engine, table):
             continue
         shapefile = export_dir / f"{table}.shp"
-        runner.run_pgsql2shp(database_url, shapefile, table)
+        runner.run_pgsql2shp(database_url, shapefile, table, select_ordered(table))
 
 
 def auto_export(
@@ -143,8 +199,21 @@ def auto_export(
     Export PostgreSQL/PostGIS tables to their respective files.
 
     Regular tables are exported into CSV files. GIS tables are exported either
-    to geojson or sometimes shapefiles (or both).
+    to geojson or sometimes shapefiles (or both). Every table is checked before
+    anything is written, so that no export is left half-done.
+
+    Raises:
+        ValueError: a table has no entry in `EXPORT_ORDER`.
     """
+    # Check every table first: failing on one in the middle of the export would
+    # leave the files of the tables before it behind.
+    unordered = sorted(
+        {table for targets in tables.values() for table in targets}
+        - EXPORT_ORDER.keys()
+    )
+    if unordered:
+        raise ValueError(f"no export order defined for tables {unordered}")
+
     # Prepare the database connection.
     engine = dbcore.create_psycopg_engine(database_url)
 
