@@ -20,6 +20,9 @@ CREATE TABLE generated.neighborhood_doctors (
 );
 
 -- insert polygons
+-- The geometries are clustered in osm_id order: the order of the clusters,
+-- and so the id each one gets, follows the order of the input geometries,
+-- which would otherwise be the physical order of the rows.
 INSERT INTO generated.neighborhood_doctors (
     geom_poly
 )
@@ -27,7 +30,12 @@ SELECT
     ST_Multi(
         ST_Buffer(
             ST_CollectionExtract(
-                unnest(ST_ClusterWithin(way, :cluster_tolerance)), 3
+                unnest(
+                    ST_ClusterWithin(
+                        way, :cluster_tolerance ORDER BY osm_id, way
+                    )
+                ),
+                3
             ),
             0
         )
@@ -49,6 +57,8 @@ ON neighborhood_doctors USING gist (
 ANALYZE neighborhood_doctors (geom_poly);
 
 -- insert points
+-- The rows are inserted in osm_id order, so that each one always gets the
+-- same id.
 INSERT INTO generated.neighborhood_doctors (
     osm_id, doctors_name, geom_pt
 )
@@ -64,7 +74,8 @@ WHERE
         SELECT 1
         FROM neighborhood_doctors AS s
         WHERE ST_Intersects(s.geom_poly, neighborhood_osm_full_point.way)
-    );
+    )
+ORDER BY osm_id, way;
 
 -- index
 CREATE INDEX sidx_neighborhood_doctors_geompt
@@ -81,6 +92,7 @@ SET blockid20 = array((
     WHERE
         ST_Intersects(neighborhood_doctors.geom_poly, cb.geom)
         OR ST_Intersects(neighborhood_doctors.geom_pt, cb.geom)
+    ORDER BY cb.geoid20
 ));
 
 -- block index

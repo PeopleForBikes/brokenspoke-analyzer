@@ -19,6 +19,8 @@ CREATE TABLE generated.neighborhood_supermarkets (
 );
 
 -- insert points from polygons
+-- The rows are inserted in osm_id order, so that each one always gets the
+-- same id.
 INSERT INTO generated.neighborhood_supermarkets (
     osm_id, supermarket_name, geom_pt, geom_poly
 )
@@ -28,7 +30,8 @@ SELECT
     ST_Centroid(way), -- noqa: AL03
     way
 FROM neighborhood_osm_full_polygon
-WHERE shop = 'supermarket';
+WHERE shop = 'supermarket'
+ORDER BY osm_id, way;
 
 -- remove subareas that are already covered
 DELETE FROM generated.neighborhood_supermarkets
@@ -48,6 +51,8 @@ ON neighborhood_supermarkets USING gist (
 ANALYZE neighborhood_supermarkets (geom_poly);
 
 -- insert points
+-- The rows are inserted in osm_id order, so that each one always gets the
+-- same id.
 INSERT INTO generated.neighborhood_supermarkets (
     osm_id, supermarket_name, geom_pt
 )
@@ -62,7 +67,8 @@ WHERE
         SELECT 1
         FROM neighborhood_supermarkets AS s
         WHERE ST_Intersects(s.geom_poly, neighborhood_osm_full_point.way)
-    );
+    )
+ORDER BY osm_id, way;
 
 -- index
 CREATE INDEX sidx_neighborhood_supermarkets_geompt
@@ -79,6 +85,7 @@ SET blockid20 = array((
     WHERE
         ST_Intersects(neighborhood_supermarkets.geom_poly, cb.geom)
         OR ST_Intersects(neighborhood_supermarkets.geom_pt, cb.geom)
+    ORDER BY cb.geoid20
 ));
 
 -- block index
