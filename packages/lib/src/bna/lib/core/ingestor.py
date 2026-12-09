@@ -289,8 +289,15 @@ def retrieve_state_speed_limit(engine: Engine, state_fips: str) -> str | None:
 
 
 def retrieve_city_speed_limit(engine: Engine, city_fips: str) -> str | None:
-    """Retrieve the city speed limit from the imported speed limit data."""
-    query = f"SELECT speed FROM city_speed WHERE fips_code_city = '{city_fips}';"
+    """
+    Retrieve the city speed limit from the imported speed limit data.
+
+    ``fips_code_city`` is a ``char(7)``: ``prepare`` writes ``0000000`` for a
+    non-US city, whose FIPS code is ``0``, so the code is padded to match.
+    """
+    query = (
+        f"SELECT speed FROM city_speed WHERE fips_code_city = '{city_fips.zfill(7)}';"
+    )
     return retrieve_speed_limit(engine, query)
 
 

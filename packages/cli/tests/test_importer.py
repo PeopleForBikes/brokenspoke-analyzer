@@ -93,8 +93,8 @@ def run_override(
         pytest.param(
             ["australia", "orange", "new south wales"],
             {"country": "australia", "city": "orange", "region": "new south wales"},
-            "30",
-            id="non-US city defaults to 30 mph",
+            None,
+            id="non-US city falls back on the prepared speed limit",
         ),
         pytest.param(
             ["australia", "orange", "new south wales", "--city-speed-limit", "25"],
@@ -144,3 +144,64 @@ def test_import_all_passes_the_same_city_speed_limit_as_run(
     imported = import_all_override(tmp_path, all_wrapper_calls, args)
     ran = run_override(monkeypatch, tmp_path, all_wrapper_calls, **kwargs)
     assert imported == ran == expected
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        pytest.param(
+            ["australia", "orange", "new south wales"],
+            None,
+            id="without a speed limit",
+        ),
+        pytest.param(
+            ["australia", "orange", "new south wales", "--city-speed-limit", "25"],
+            "25",
+            id="with a speed limit",
+        ),
+    ],
+)
+def test_import_osm_passes_the_city_speed_limit(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    args: list[str],
+    expected: str | None,
+) -> None:
+    """Ensure ``bna import osm`` passes ``--city-speed-limit`` to the ingestor."""
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(ingestor, "osm_wrapper", lambda **kwargs: calls.append(kwargs))
+    result = runner.invoke(
+        root.app,
+        ["import", "osm", "--data-dir", str(tmp_path), *args],
+        env={"DATABASE_URL": DATABASE_URL},
+    )
+    assert result.exit_code == 0, result.output
+    assert [call["city_speed_limit_override"] for call in calls] == [expected]
+
+
+@pytest.mark.parametrize("command", ["all", "osm"])
+@pytest.mark.parametrize("speed", ["0", "-5"])
+def test_import_rejects_a_city_speed_limit_below_one(
+    tmp_path: pathlib.Path,
+    all_wrapper_calls: list[dict[str, Any]],
+    command: str,
+    speed: str,
+) -> None:
+    """Ensure a speed limit that ``prepare`` would replace with 30 is refused."""
+    result = runner.invoke(
+        root.app,
+        [
+            "import",
+            command,
+            "--data-dir",
+            str(tmp_path),
+            "australia",
+            "orange",
+            "new south wales",
+            "--city-speed-limit",
+            speed,
+        ],
+        env={"DATABASE_URL": DATABASE_URL},
+    )
+    assert result.exit_code == 2, result.output
+    assert not all_wrapper_calls

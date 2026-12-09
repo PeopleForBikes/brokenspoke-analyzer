@@ -6,9 +6,6 @@ from typing import Annotated
 import typer
 
 from bna.cli import common
-from bna.lib import (
-    utils,
-)
 from bna.lib.core import (
     ingestor,
 )
@@ -47,9 +44,7 @@ def all_(
             fips_code=fips_code,
             lodes_year=lodes_year,
             region=region,
-            city_speed_limit_override=utils.city_speed_limit_override(
-                country, city_speed_limit
-            ),
+            city_speed_limit_override=common.speed_limit_override(city_speed_limit),
         ),
     )
 
@@ -105,6 +100,7 @@ def osm(
     city: common.City,
     region: common.Region = None,
     fips_code: common.FIPSCode = common.DEFAULT_CITY_FIPS_CODE,
+    city_speed_limit: common.SpeedLimit = None,
 ) -> None:
     """Import OSM data."""
     # Make mypy happy.
@@ -120,4 +116,5 @@ def osm(
         database_url=database_url,
         fips_code=fips_code,
         region=region,
+        city_speed_limit_override=common.speed_limit_override(city_speed_limit),
     )

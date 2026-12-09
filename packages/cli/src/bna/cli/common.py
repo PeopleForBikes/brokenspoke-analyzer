@@ -21,7 +21,6 @@ from bna.lib import (
 # Default constants shared with the library.
 DEFAULT_BUFFER = constant.DEFAULT_BUFFER
 DEFAULT_CITY_FIPS_CODE = constant.DEFAULT_CITY_FIPS_CODE
-DEFAULT_CITY_SPEED_LIMIT = constant.DEFAULT_CITY_SPEED_LIMIT
 DEFAULT_COMPUTE_PARTS = constant.DEFAULT_COMPUTE_PARTS
 DEFAULT_MAX_TRIP_DISTANCE = constant.DEFAULT_MAX_TRIP_DISTANCE
 DEFAULT_RETRIES = constant.DEFAULT_RETRIES
@@ -29,6 +28,7 @@ DEFAULT_RETRIES = constant.DEFAULT_RETRIES
 # Default constants specific to the CLI.
 DEFAULT_BLOCK_POPULATION = 100
 DEFAULT_BLOCK_SIZE = 500
+DEFAULT_CITY_SPEED_LIMIT = 30
 DEFAULT_CONTAINER_NAME = "brokenspoke-analyzer"
 DEFAULT_DATA_DIR = pathlib.Path("./data").resolve()
 DEFAULT_DOCKER_IMAGE = "azavea/pfb-network-connectivity:0.19.0"
@@ -125,7 +125,7 @@ Retries = Annotated[
 ]
 SpeedLimit = Annotated[
     int | None,
-    typer.Option(help="override the city default speed limit (in mph)"),
+    typer.Option(min=1, help="override the city default speed limit (in mph)"),
 ]
 State = Annotated[str | None, typer.Argument(help="US state")]
 WithBundle = Annotated[bool, typer.Option(help="bundle all the files in a zip archive")]
@@ -133,6 +133,34 @@ WorldPopYear = Annotated[
     int,
     typer.Option(help="year to use to retrieve WorldPop data"),
 ]
+
+
+def speed_limit_override(city_speed_limit: int | None) -> str | None:
+    """
+    Return the city speed limit override to pass to the ingestor.
+
+    Without one, the ingestor stores the city speed limit of the prepared data:
+    the one ``prepare`` set for a non-US city, or the US city speed limit data.
+
+    Parameters
+    ----------
+    city_speed_limit : int | None
+        The city speed limit (in mph) given with ``--city-speed-limit``, if any.
+
+    Returns
+    -------
+    str | None
+        The override, or ``None`` to use the prepared data.
+
+    Examples:
+        >>> speed_limit_override(25)
+        '25'
+
+        >>> speed_limit_override(None) is None
+        True
+
+    """
+    return str(city_speed_limit) if city_speed_limit is not None else None
 
 
 def version_callback(distribution: str) -> Callable[..., None]:

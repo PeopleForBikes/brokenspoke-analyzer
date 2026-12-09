@@ -12,8 +12,6 @@ import pycountry
 from loguru import logger
 from slugify import slugify
 
-from bna.lib import constant
-
 # WGS 84 / Pseudo-Mercator -- Spherical Mercator.
 # https://epsg.io/3857
 PSEUDO_MERCATOR_CRS = "EPSG:3857"
@@ -329,49 +327,6 @@ def is_usa(country: str) -> bool:
 
     """
     return country.upper() in ["US", "USA", "UNITED STATES"]
-
-
-def city_speed_limit_override(
-    country: str,
-    city_speed_limit: int | None = None,
-) -> str | None:
-    """
-    Return the city speed limit to store instead of the US speed limit data.
-
-    US cities fall back on the city and state speed limit data, so they only
-    get an override when one is given. Non-US cities have no such data: they
-    default to ``DEFAULT_CITY_SPEED_LIMIT``.
-
-    Parameters
-    ----------
-    country : str
-        The country of the city.
-    city_speed_limit : int | None
-        The city speed limit (in mph) given by the user, if any.
-
-    Returns
-    -------
-    str | None
-        The speed limit to pass as ``city_speed_limit_override`` to the
-        ingestor, or ``None`` to use the US speed limit data.
-
-    Examples:
-        >>> city_speed_limit_override("Australia")
-        '30'
-
-        >>> city_speed_limit_override("Australia", 25)
-        '25'
-
-        >>> city_speed_limit_override("USA") is None
-        True
-
-        >>> city_speed_limit_override("United States", 25)
-        '25'
-
-    """
-    if city_speed_limit is None and not is_usa(country):
-        city_speed_limit = constant.DEFAULT_CITY_SPEED_LIMIT
-    return str(city_speed_limit) if city_speed_limit is not None else None
 
 
 def country_iso_alpha3(country: str) -> str | None:

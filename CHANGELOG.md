@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning].
 
 ## [Unreleased]
 
+### Added
+
+- `import all` and `import osm` gained the `--city-speed-limit` option of
+  `prepare` and `run`. [#1332]
+
 ### Changed
 
 - `prepare` reads the OSM region file from the cache instead of copying it into
@@ -23,8 +28,11 @@ and this project adheres to [Semantic Versioning].
 - Fixed the duplicated `mileage` rows when computing twice. [#1330]
 - Allowed a read-only `--cache-dir`. A file missing from a read-only cache now
   stops the command with an error naming the file. [#1339]
-- `import all` stores the default city speed limit of a non-US city (30 mph), as
-  `run` does, and gained the `--city-speed-limit` option. [#1332]
+- `import all` and `import osm` store the city speed limit that `prepare` set
+  for a non-US city (30 mph by default), as `run` does. They used to store none.
+  [#1332]
+- `--city-speed-limit` refuses values below 1: `prepare` replaced 0 with 30
+  while the import stored 0. [#1332]
 
 [#1163]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306
