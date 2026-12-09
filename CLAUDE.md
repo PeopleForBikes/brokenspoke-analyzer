@@ -185,3 +185,23 @@ The pipeline is: **prepare → configure → import → compute → export**, an
   earlier PR has merged (not before), replay only its own commits:
   `git rebase --onto main <merged-branch> <next-branch>`, then
   `git push --force-with-lease`.
+
+## Committing and publishing
+
+Agents commit but cannot publish: the nono sandbox blocks `git push`,
+`git fetch` over SSH and GitHub API writes. Once a change passes `just ci`:
+
+1. Commit it locally without asking, on a branch other than `main`.
+2. Check the remote branch head with
+   `gh api repos/PeopleForBikes/brokenspoke-analyzer/branches/<branch> --jq .commit.sha`.
+   Kodiak merges `main` into PR branches, so the remote may hold commits the
+   local branch lacks. In that case, say so instead of handing out a push that
+   would be rejected, and never force over them.
+3. End by giving the user the commands to run:
+   - the push: `git push -u origin <branch>`, or `git push --force-with-lease`
+     after a rebase;
+   - when the branch has no pull request yet,
+     `gh pr create --draft --base <base> --title "<title>" --body-file <path>`,
+     with the body written to a file in the session's scratchpad directory and
+     `<path>` given as its full absolute path. Pull requests opened by Claude
+     are always drafts: the author marks them ready for review.
