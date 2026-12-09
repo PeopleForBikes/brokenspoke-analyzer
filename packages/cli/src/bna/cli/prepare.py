@@ -146,12 +146,11 @@ async def prepare_(  # noqa: PLR0915
             f"[green]Fetching the OSM region file for {osm_region}...",
         )
         with console.status("Downloading..."):
-            region_file_name = await bna_store.download_osm_data(session, osm_region)
+            region_file_path = await bna_store.download_osm_data(session, osm_region)
 
     # Reduce the osm file with osmium.
     console.log(f"[green]Reducing the OSM file for {city} with osmium...")
     polygon_file = data_dir / f"{slug}.geojson"
-    region_file_path = data_dir / region_file_name
     pfb_osm_file = pathlib.Path(f"{slug}.osm")
     analysis.prepare_city_file(data_dir, region_file_path, polygon_file, pfb_osm_file)
 

@@ -15,6 +15,7 @@ import geopandas
 from loguru import logger
 from obstore import exceptions as obstore_exceptions
 from obstore.store import (
+    LocalStore,
     from_url,
 )
 from osmnx import (
@@ -249,6 +250,32 @@ class BNADataStore:
     def is_stored(self, path: str) -> bool:
         """Check whether a file already exists in the data store."""
         return exists(self.store, path)
+
+    def local_cache_dir(self) -> pathlib.Path:
+        """
+        Return the local directory of the cache store.
+
+        Returns:
+            The directory the cache store reads from and writes to.
+
+        Raises:
+            ValueError: if the cache store is not a local directory, such as the
+                S3 store `bna-cache-warmer s3` uses.
+
+        Example:
+            >>> import tempfile
+            >>> with tempfile.TemporaryDirectory() as tmpdir:
+            >>>     store = BNADataStore(pathlib.Path(tmpdir), CacheType.NONE)
+            >>>     print(store.local_cache_dir().samefile(tmpdir))
+            True
+        """
+        # Every obstore store has a `prefix`, but only a local store's is a
+        # directory: the S3, GCS and Azure ones are object key prefixes.
+        prefix = self.cache.prefix if isinstance(self.cache, LocalStore) else None
+        if prefix is None:
+            kind = type(self.cache).__name__
+            raise ValueError(f"the cache must be a local directory, not a {kind}")
+        return prefix
 
     async def put_to_cache(self, path: str, data: PutInput) -> None:
         """
@@ -558,10 +585,52 @@ class BNADataStore:
         *,
         cache_only: bool = False,
     ) -> pathlib.Path:
-        """Retrieve the region file from Geofabrik or BBike."""
-        s = datasource.OSMAdapter(region, self.mirror)
-        await self.fetch_from_source(session, s, cache_only=cache_only)
-        return pathlib.Path(s.urls[0].name)
+        """
+        Retrieve the region file from Geofabrik or BBBike, and locate it.
+
+        The region file and its checksum file are never copied into the data
+        store: they are read where they are. A region file already in the data
+        store, put there by a user or copied by an earlier run, takes precedence
+        over the cached one and is used without any download. Otherwise both
+        files are fetched into the cache, if needed, and read from there.
+
+        The choice only depends on which files exist, never on permissions, so
+        it is the same with a writable local cache and a read-only volume.
+
+        Parameters:
+            session: the HTTP session used for downloads.
+            region: the region to retrieve, as given to the analyzer.
+            cache_only: only fill the cache, for the cache warmer: no validation.
+
+        Returns:
+            The full path of the region file to use, or with `cache_only`, its
+            key in the cache.
+
+        Raises:
+            ValueError: if the region file must be read from the cache but the
+                cache is not a local directory, if its checksum file is missing,
+                or if the region file does not match it.
+        """
+        source = datasource.OSMAdapter(region, self.mirror)
+        region_file = source.files[0].name
+        cache_keys = [(str(url), str(source.subpath / url.name)) for url in source.urls]
+
+        # The cache warmer only fills the cache.
+        if cache_only:
+            for url, key in cache_keys:
+                await self.fetch_to_cache(session, url, key)
+            return pathlib.Path(cache_keys[0][1])
+
+        # A region file in the data store takes precedence over the cache.
+        if self.is_stored(region_file):
+            location = pathlib.Path(self.store.prefix)
+        else:
+            for url, key in cache_keys:
+                await self.fetch_to_cache(session, url, key)
+            location = self.local_cache_dir() / source.subpath
+
+        source.validate(location)
+        return location / region_file
 
     async def cache_city_boundary(
         self,

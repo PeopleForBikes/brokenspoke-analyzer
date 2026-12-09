@@ -430,10 +430,37 @@ class OSMAdapter(SourceAdapter):
         return data.search_source(region)
 
     def validate(self, datastore: pathlib.Path) -> None:
-        """Validate downloaded data."""
-        ds = self.get_dataset()
-        region_file = datastore / ds["name"]
-        region_file_md5 = region_file.with_suffix(f"{region_file.suffix}.md5")
+        """
+        Validate the region file against its checksum file.
+
+        Both files are read from the same directory: the cache's `osm` folder
+        or the data directory, wherever the region file is used from. This
+        method only reads them: a file that does not match is never deleted.
+
+        Parameters:
+            datastore: the directory holding the region file and its checksum
+                file.
+
+        Raises:
+            ValueError: if the checksum file is missing, or if the region file
+                does not match it.
+
+        Example:
+            >>> import hashlib, tempfile
+            >>> adapter = OSMAdapter("delaware")
+            >>> with tempfile.TemporaryDirectory() as tmpdir:
+            >>>     folder = pathlib.Path(tmpdir)
+            >>>     region_file = folder / adapter.files[0].name
+            >>>     _ = region_file.write_bytes(b"osm")
+            >>>     md5 = hashlib.md5(b"osm", usedforsecurity=False).hexdigest()
+            >>>     _ = folder.joinpath(adapter.files[1].name).write_text(md5)
+            >>>     adapter.validate(folder)
+        """
+        # Use the names of the downloaded files, like the data store does: for a
+        # few regions, pyrosm's dataset name differs from its URL's file name.
+        region_file, region_file_md5 = (datastore / f.name for f in self.files)
+        if not region_file_md5.exists():
+            raise ValueError(f"missing checksum file: {region_file_md5}")
         if not utils.file_checksum_ok(region_file, region_file_md5):
             raise ValueError(f"invalid OSM region file: {region_file}")
 

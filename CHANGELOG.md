@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning].
 
 ### Changed
 
+- `prepare` reads the OSM region file from the cache instead of copying it into
+  the data directory, which saves the size of the region file in every data
+  directory. [#1336]
 - Removed the unused `tdg_id` column of `neighborhood_ways`. [#1330]
 - Numbered the paths by `road_id` and the destinations by `osm_id`. [#1330]
 
@@ -24,6 +27,7 @@ and this project adheres to [Semantic Versioning].
 [#1163]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306
 [#1330]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1330
+[#1336]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1336
 [#1339]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1339
 
 ## [3.3.0] - 2026-10-29

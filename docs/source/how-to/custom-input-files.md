@@ -23,8 +23,6 @@ obtain the following file structure:
        ├── city_fips_speed.csv
        ├── ma_od_aux_JT00_2022.csv
        ├── ma_od_main_JT00_2022.csv
-       ├── massachusetts-latest.osm.pbf
-       ├── massachusetts-latest.osm.pbf.md5
        ├── population.cpg
        ├── population.dbf
        ├── population.prj
@@ -96,9 +94,24 @@ instead.
 
 The checksum file, `.md5`, is required to verify the integrity of the data.
 
+Region files are large, so they are not copied into the data directory:
+`prepare` reads the region file and its checksum file directly from the `osm`
+folder of the cache (see [bna cache dir](../commands.md#cache)), and only the
+city extract is written to the data directory. With `--no-cache`, they are
+downloaded into the `osm` folder of the data directory and read from there.
+
+To use your own region file, copy it into the data directory with its checksum
+file. It then takes precedence over the cached one, and nothing is downloaded:
+
 ```sh
 ├── massachusetts-latest.osm.pbf
 ├── massachusetts-latest.osm.pbf.md5
+```
+
+```{note}
+A region file left in the data directory by an older version of the analyzer is
+used the same way. You can delete it, along with its checksum file, to reclaim
+disk space: the next run reads the cached one instead.
 ```
 
 ### Clipped city file
