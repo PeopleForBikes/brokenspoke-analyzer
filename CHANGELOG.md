@@ -27,7 +27,8 @@ and this project adheres to [Semantic Versioning].
   infrastructure. [#1355]
 - Fix bug in identifying one-way contraflow and two-way cycle tracks. [#1107]
 - `configure` reloads the database configuration, so that the settings it writes
-  take effect, and warns about the ones that need a restart. [#1357]
+  take effect, and warns about the ones that need a restart. `run-with compose`
+  restarts the database instead. [#1357]
 
 [#1163]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306

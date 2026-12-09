@@ -6,14 +6,21 @@ lazy import pathlib
 
 from sqlalchemy import (
     create_engine,
+    exc,
     text,
 )
 lazy from loguru import logger
-lazy from sqlalchemy.engine import Engine
+lazy from sqlalchemy.engine import (
+    Connection,
+    Engine,
+)
 
 from bna.lib.core import (
     runner,
 )
+
+# The SQLSTATE of PostgreSQL's "permission denied" errors.
+INSUFFICIENT_PRIVILEGE = "42501"
 
 
 def execute_query(engine: Engine, query: str) -> None:
@@ -89,21 +96,50 @@ def export_to_csv(engine: Engine, csvfile: pathlib.Path, query: str) -> None:
     runner.run_psql_command_string(database_url, psql_cmd)
 
 
-def configure_db(engine: Engine, cores: int, memory_mb: int, pguser: str) -> None:
+def configure_db(
+    engine: Engine,
+    cores: int,
+    memory_mb: int,
+    pguser: str,
+    *,
+    warn_restart: bool = True,
+) -> list[str] | None:
     """
     Configure the database.
 
     Configures the database with the appropriate settings, extensions and schemas.
 
     This function is idempotent.
+
+    Returns
+    -------
+    list[str] | None
+        The settings pending a restart, as ``configure_system`` returns them.
     """
-    configure_system(engine, cores, memory_mb)
+    pending_restart = configure_system(
+        engine,
+        cores,
+        memory_mb,
+        warn_restart=warn_restart,
+    )
     configure_extensions(engine)
     configure_schemas(engine, pguser)
+    return pending_restart
 
 
-def configure_docker_db(engine: Engine) -> None:
-    """Configure a database running in Docker."""
+def configure_docker_db(
+    engine: Engine,
+    *,
+    warn_restart: bool = True,
+) -> list[str] | None:
+    """
+    Configure a database running in Docker.
+
+    Returns
+    -------
+    list[str] | None
+        The settings pending a restart, as ``configure_system`` returns them.
+    """
     database_url = engine.engine.url
     pguser = database_url.username
     if not pguser:
@@ -111,7 +147,13 @@ def configure_docker_db(engine: Engine) -> None:
     docker_info = runner.run_docker_info()
     docker_cores = docker_info["NCPU"]
     docker_memory_mb = docker_info["MemTotal"] // (1024**2)
-    configure_db(engine, docker_cores, docker_memory_mb, pguser)
+    return configure_db(
+        engine,
+        docker_cores,
+        docker_memory_mb,
+        pguser,
+        warn_restart=warn_restart,
+    )
 
 
 def create_psycopg_engine(database_url: str) -> Engine:
@@ -126,7 +168,13 @@ def execute_with_autocommit(engine: Engine, statements: typing.Sequence[str]) ->
             conn.execute(text(statement))
 
 
-def configure_system(engine: Engine, cores: int, memory_mb: int) -> None:
+def configure_system(
+    engine: Engine,
+    cores: int,
+    memory_mb: int,
+    *,
+    warn_restart: bool = True,
+) -> list[str] | None:
     """
     Configure the system parameters.
 
@@ -134,7 +182,27 @@ def configure_system(engine: Engine, cores: int, memory_mb: int) -> None:
     reloaded so that they take effect. A warning names the settings that only
     take effect once the database is restarted.
 
-    This requires elevated permissions.
+    This requires elevated permissions: a role allowed to run ``ALTER SYSTEM``
+    but not ``pg_reload_conf()`` writes the settings without applying them.
+
+    Parameters
+    ----------
+    engine : Engine
+        The engine of the database to configure.
+    cores : int
+        The number of cores to configure for.
+    memory_mb : int
+        The memory to configure for, in MB.
+    warn_restart : bool
+        Whether to warn about the settings that need a restart, for the
+        callers that do not restart the database themselves.
+
+    Returns
+    -------
+    list[str] | None
+        The names of the settings that only take effect once the database is
+        restarted, or ``None`` when the configuration was not reloaded, so that
+        they are unknown.
     """
     statements = [
         f"ALTER SYSTEM SET shared_buffers TO '{memory_mb // 4}MB';",
@@ -156,14 +224,20 @@ def configure_system(engine: Engine, cores: int, memory_mb: int) -> None:
     ]
     execute_with_autocommit(engine, statements)
     pending_restart = reload_configuration(engine)
-    if pending_restart:
-        logger.warning(
-            "Restart the database to apply these settings "
-            f"(e.g. `docker compose restart postgres`): {', '.join(pending_restart)}",
-        )
+    if warn_restart:
+        if pending_restart is None:
+            logger.warning(
+                "Restart the database server to make sure the settings are applied.",
+            )
+        elif pending_restart:
+            logger.warning(
+                "Restart the database server to apply these settings: "
+                f"{', '.join(pending_restart)}",
+            )
+    return pending_restart
 
 
-def reload_configuration(engine: Engine, timeout: float = 5.0) -> list[str]:
+def reload_configuration(engine: Engine, timeout: float = 5.0) -> list[str] | None:
     """
     Reload the server configuration and list the settings pending a restart.
 
@@ -172,7 +246,8 @@ def reload_configuration(engine: Engine, timeout: float = 5.0) -> list[str]:
     before reading ``pg_settings``, since ``pending_restart`` is only set by
     the reload.
 
-    This requires elevated permissions.
+    This requires elevated permissions: without them, or when the server does
+    not reload in time, a warning says so and nothing is listed.
 
     Parameters
     ----------
@@ -183,19 +258,36 @@ def reload_configuration(engine: Engine, timeout: float = 5.0) -> list[str]:
 
     Returns
     -------
-    list[str]
+    list[str] | None
         The names of the settings that only take effect once the database is
-        restarted.
+        restarted, or ``None`` when the configuration was not reloaded.
     """
     load_time = text("SELECT pg_conf_load_time();")
     with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as conn:
         loaded_at = conn.execute(load_time).scalar_one()
-        conn.execute(text("SELECT pg_reload_conf();"))
+        try:
+            conn.execute(text("SELECT pg_reload_conf();"))
+        except exc.DBAPIError as e:
+            if not is_insufficient_privilege(e):
+                raise
+            logger.warning(
+                "The settings were written, but this role cannot reload the "
+                "database configuration (pg_reload_conf): they are not applied.",
+            )
+            return None
         deadline = time.monotonic() + timeout
         while conn.execute(load_time).scalar_one() == loaded_at:
             if time.monotonic() > deadline:
-                logger.warning("The database did not reload its configuration.")
-                break
+                message = (
+                    f"The database did not reload its configuration within {timeout}s."
+                )
+                errors = configuration_file_errors(conn)
+                if errors:
+                    message += (
+                        f" Its configuration files have errors: {'; '.join(errors)}"
+                    )
+                logger.warning(message)
+                return None
             time.sleep(0.05)
         pending_restart = conn.execute(
             text(
@@ -203,6 +295,62 @@ def reload_configuration(engine: Engine, timeout: float = 5.0) -> list[str]:
             ),
         ).scalars()
         return list(pending_restart)
+
+
+def configuration_file_errors(conn: Connection) -> list[str]:
+    """
+    List the errors of the server configuration files.
+
+    A configuration file with a syntax error is not reloaded at all.
+
+    Parameters
+    ----------
+    conn : Connection
+        An autocommit connection to the database.
+
+    Returns
+    -------
+    list[str]
+        The errors, as ``file:line: error``; none when the role may not read
+        ``pg_file_settings``.
+    """
+    try:
+        rows = conn.execute(
+            text(
+                "SELECT sourcefile, sourceline, error FROM pg_file_settings "
+                "WHERE error IS NOT NULL ORDER BY seqno;",
+            ),
+        ).all()
+    except exc.DBAPIError as e:
+        if not is_insufficient_privilege(e):
+            raise
+        return []
+    return [f"{file}:{line}: {error}" for file, line, error in rows]
+
+
+def is_insufficient_privilege(error: exc.DBAPIError) -> bool:
+    """
+    Tell whether a database error is a permission error.
+
+    Parameters
+    ----------
+    error : DBAPIError
+        The error raised by SQLAlchemy.
+
+    Returns
+    -------
+    bool
+        Whether PostgreSQL denied the permission.
+
+    Examples
+    --------
+    >>> from sqlalchemy import exc
+    >>> class DriverError(Exception):
+    ...     sqlstate = "42501"
+    >>> is_insufficient_privilege(exc.DBAPIError("SELECT 1;", None, DriverError()))
+    True
+    """
+    return getattr(error.orig, "sqlstate", None) == INSUFFICIENT_PRIVILEGE
 
 
 def configure_extensions(engine: Engine) -> None:

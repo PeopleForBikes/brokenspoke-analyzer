@@ -35,9 +35,16 @@ bna configure [OPTIONS] COMMAND [ARGS]
 
 The settings are written with `ALTER SYSTEM`, then the configuration is
 reloaded. A few settings, such as `shared_buffers` and `max_worker_processes`,
-only take effect once the database is restarted: the command names them in a
-warning (with the Docker Compose file, restart the database with
-`docker compose restart postgres`).
+only take effect once the database server is restarted: the command names them
+in a warning. With the Docker Compose file of this repository, restart the
+database by running `docker compose restart postgres` from the root of the
+repository, where `compose.yml` lives. `bna run-with compose` restarts it by
+itself.
+
+Reloading the configuration requires a superuser, or a role granted `EXECUTE` on
+`pg_reload_conf()`. A role that is only granted `ALTER SYSTEM` writes the
+settings, but the command warns that they are not applied: a superuser must then
+reload the configuration or restart the server.
 
 ### configure docker
 
@@ -721,7 +728,8 @@ bna run-with compose [OPTIONS] COUNTRY CITY [STATE] [FIPS_CODE]
 
 It combines the `configure`, `prepare`, `import`, `compute`, `export`
 sub-commands and wraps them into the setup and tear-down of the Docker Compose
-environment.
+environment. Once the database is configured, it restarts it so that every
+setting takes effect.
 
 #### options
 
