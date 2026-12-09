@@ -5,8 +5,9 @@ lib_pkg := pkg / "lib"
 cache_warmer_pkg := pkg / "cache-warmer"
 cli_pkg := pkg / "cli"
 batch_pkg := pkg / "batch"
-src_dirs := lib_pkg / "src" + " " + cli_pkg / "src" + " " + cache_warmer_pkg / "src" + " " + batch_pkg / "src"
-test_dirs := lib_pkg / "tests" + " " + cli_pkg / "tests" + " " + cache_warmer_pkg / "tests" + " " + batch_pkg / "tests"
+bench_pkg := pkg / "bench"
+src_dirs := lib_pkg / "src" + " " + cli_pkg / "src" + " " + cache_warmer_pkg / "src" + " " + batch_pkg / "src" + " " + bench_pkg / "src"
+test_dirs := lib_pkg / "tests" + " " + cli_pkg / "tests" + " " + cache_warmer_pkg / "tests" + " " + batch_pkg / "tests" + " " + bench_pkg / "tests"
 sql_dir := lib_pkg / "src/bna/lib/scripts/sql"
 utils_dir := "utils"
 docker_image := "ghcr.io/peopleforbikes/brokenspoke-analyzer"
@@ -60,7 +61,7 @@ fmt-python:
 
 # Run the unit tests across all the workspace members.
 test *extra_args='':
-    uv run pytest --cov=bna.lib --cov=bna.cli --cov=bna.cache_warmer --cov=bna.batch -x $@
+    uv run pytest --cov=bna.lib --cov=bna.cli --cov=bna.cache_warmer --cov=bna.batch --cov=bna.bench -x $@
 
 # Build every member's wheel and check its contents.
 check-wheels:
