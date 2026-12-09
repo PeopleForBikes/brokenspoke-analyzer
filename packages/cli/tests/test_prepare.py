@@ -7,6 +7,7 @@ import gzip
 import hashlib
 import math
 import zipfile
+import os
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -624,3 +625,34 @@ async def test_prepare_leaves_a_warm_cache_untouched_synthetic(
         region="valencia",
         fips_code=common.DEFAULT_CITY_FIPS_CODE,
     )
+def test_prepare_cmd_accepts_a_read_only_cache_dir(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ensure a read-only cache directory is accepted, as the cloud uses one."""
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        pytest.skip("root ignores the permission bits")
+    calls = record_prepare(monkeypatch)
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir()
+    cache_dir.chmod(0o555)
+    try:
+        result = runner.invoke(
+            root.app,
+            [
+                "prepare",
+                "usa",
+                "santa rosa",
+                "new mexico",
+                "3570670",
+                "--data-dir",
+                str(tmp_path / "data"),
+                "--cache-dir",
+                str(cache_dir),
+            ],
+        )
+    finally:
+        cache_dir.chmod(0o755)
+
+    assert result.exit_code == 0, result.output
+    (kwargs,) = calls
+    assert kwargs["cache_dir"] == cache_dir
