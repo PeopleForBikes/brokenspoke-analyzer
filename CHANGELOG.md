@@ -23,12 +23,15 @@ and this project adheres to [Semantic Versioning].
 - Fixed the duplicated `mileage` rows when computing twice. [#1330]
 - Allowed a read-only `--cache-dir`. A file missing from a read-only cache now
   stops the command with an error naming the file. [#1339]
+- Fixed stress output for motorways & trunks which have protected 
+  infrastructure. [#1355]
 
 [#1163]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306
 [#1330]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1330
 [#1336]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1336
 [#1339]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1339
+[#1355]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1355
 
 ## [3.3.0] - 2026-10-29
 
