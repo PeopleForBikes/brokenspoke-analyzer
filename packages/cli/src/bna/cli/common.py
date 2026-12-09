@@ -54,7 +54,6 @@ CacheDir = Annotated[
         exists=True,
         resolve_path=True,
         readable=True,
-        writable=True,
         help="path to the cache directory",
     ),
 ]
