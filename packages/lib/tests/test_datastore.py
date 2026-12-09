@@ -23,9 +23,10 @@ from bna.lib import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
-    import pathlib
-    from collections.abc import Iterator
+    from collections.abc import (
+        AsyncIterator,
+        Iterator,
+    )
 
     import aiohttp
 
@@ -321,6 +322,8 @@ def test_local_cache_dir_requires_a_local_cache(tmp_path: pathlib.Path) -> None:
     bna_store.cache = MemoryStore()
     with pytest.raises(ValueError, match="not a MemoryStore"):
         bna_store.local_cache_dir()
+
+
 class ChunkedContent:
     def __init__(self, body: bytes) -> None:
         self.body = body

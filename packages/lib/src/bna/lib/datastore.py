@@ -276,6 +276,7 @@ class BNADataStore:
             kind = type(self.cache).__name__
             raise ValueError(f"the cache must be a local directory, not a {kind}")
         return prefix
+
     async def put_to_cache(self, path: str, data: PutInput) -> None:
         """
         Write a missing file into the cache.

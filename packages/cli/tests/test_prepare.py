@@ -6,8 +6,8 @@ import contextlib
 import gzip
 import hashlib
 import math
-import zipfile
 import os
+import zipfile
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -625,6 +625,8 @@ async def test_prepare_leaves_a_warm_cache_untouched_synthetic(
         region="valencia",
         fips_code=common.DEFAULT_CITY_FIPS_CODE,
     )
+
+
 def test_prepare_cmd_accepts_a_read_only_cache_dir(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
