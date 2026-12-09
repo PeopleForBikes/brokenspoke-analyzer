@@ -278,6 +278,12 @@ bna import all "united states" "santa rosa" "new mexico" 3570670 --data-dir data
 
     Defaults to 2680.
 
+- `--city-speed-limit` _city-speed-limit_
+  - Override the default city speed limit (in mph).
+
+    Defaults to 30 for non-US cities. US cities fall back on the city and state
+    speed limit data.
+
 - `--data-dir` _data-dir_
   - Directory where the files to import are located.
 

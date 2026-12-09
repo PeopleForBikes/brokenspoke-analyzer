@@ -153,9 +153,6 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
     else:
         # Ensure FIPS code has the default value for non-US cities.
         fips_code = common.DEFAULT_CITY_FIPS_CODE
-        # Non-US cities have no city or state speed limit data to fall back on.
-        if city_speed_limit is None:
-            city_speed_limit = common.DEFAULT_CITY_SPEED_LIMIT
 
     # Prepare the database connection.
     engine = dbcore.create_psycopg_engine(database_url)
@@ -200,8 +197,8 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
             fips_code=fips_code,
             lodes_year=lodes_year,
             region=region or country,
-            city_speed_limit_override=(
-                str(city_speed_limit) if city_speed_limit is not None else None
+            city_speed_limit_override=utils.city_speed_limit_override(
+                country, city_speed_limit
             ),
         )
 

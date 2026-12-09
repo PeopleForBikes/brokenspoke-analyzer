@@ -23,10 +23,13 @@ and this project adheres to [Semantic Versioning].
 - Fixed the duplicated `mileage` rows when computing twice. [#1330]
 - Allowed a read-only `--cache-dir`. A file missing from a read-only cache now
   stops the command with an error naming the file. [#1339]
+- `import all` stores the default city speed limit of a non-US city (30 mph), as
+  `run` does, and gained the `--city-speed-limit` option. [#1332]
 
 [#1163]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306
 [#1330]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1330
+[#1332]: https://github.com/PeopleForBikes/brokenspoke-analyzer/issues/1332
 [#1336]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1336
 [#1339]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1339
 

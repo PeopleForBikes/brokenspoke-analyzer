@@ -21,6 +21,7 @@ from bna.lib import (
 # Default constants shared with the library.
 DEFAULT_BUFFER = constant.DEFAULT_BUFFER
 DEFAULT_CITY_FIPS_CODE = constant.DEFAULT_CITY_FIPS_CODE
+DEFAULT_CITY_SPEED_LIMIT = constant.DEFAULT_CITY_SPEED_LIMIT
 DEFAULT_COMPUTE_PARTS = constant.DEFAULT_COMPUTE_PARTS
 DEFAULT_MAX_TRIP_DISTANCE = constant.DEFAULT_MAX_TRIP_DISTANCE
 DEFAULT_RETRIES = constant.DEFAULT_RETRIES
@@ -28,7 +29,6 @@ DEFAULT_RETRIES = constant.DEFAULT_RETRIES
 # Default constants specific to the CLI.
 DEFAULT_BLOCK_POPULATION = 100
 DEFAULT_BLOCK_SIZE = 500
-DEFAULT_CITY_SPEED_LIMIT = 30
 DEFAULT_CONTAINER_NAME = "brokenspoke-analyzer"
 DEFAULT_DATA_DIR = pathlib.Path("./data").resolve()
 DEFAULT_DOCKER_IMAGE = "azavea/pfb-network-connectivity:0.19.0"

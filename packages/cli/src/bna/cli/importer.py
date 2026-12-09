@@ -6,6 +6,9 @@ from typing import Annotated
 import typer
 
 from bna.cli import common
+from bna.lib import (
+    utils,
+)
 from bna.lib.core import (
     ingestor,
 )
@@ -24,6 +27,7 @@ def all_(
     region: common.Region = None,
     fips_code: common.FIPSCode = common.DEFAULT_CITY_FIPS_CODE,
     lodes_year: common.LODESYear = None,
+    city_speed_limit: common.SpeedLimit = None,
 ) -> None:
     """Import all files into database."""
     # Make MyPy happy.
@@ -43,6 +47,9 @@ def all_(
             fips_code=fips_code,
             lodes_year=lodes_year,
             region=region,
+            city_speed_limit_override=utils.city_speed_limit_override(
+                country, city_speed_limit
+            ),
         ),
     )
 
