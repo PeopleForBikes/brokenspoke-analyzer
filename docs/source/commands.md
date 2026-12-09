@@ -201,6 +201,9 @@ values in the options.
     When sets, it replaces the default user cache directory (platform specific,
     see [bna cache dir](#cache)).
 
+    It may be read-only, provided it already holds every file the command needs:
+    a missing file stops the command with an error naming it.
+
 - `--city-speed-limit` _city-speed-limit_
 
 - Override the default speed limit (in mph).
@@ -622,6 +625,9 @@ bna run "united states" "santa rosa" "new mexico" 3570670
     When sets, it replaces the default user cache directory (platform specific,
     see [bna cache dir](#cache)).
 
+    It may be read-only, provided it already holds every file the command needs:
+    a missing file stops the command with an error naming it.
+
 - `--city-speed-limit` _city-speed-limit_ <
   - Override the default speed limit (in mph).
 
@@ -733,6 +739,9 @@ environment.
 
     When sets, it replaces the default user cache directory (platform specific,
     see [bna cache dir](#cache)).
+
+    It may be read-only, provided it already holds every file the command needs:
+    a missing file stops the command with an error naming it.
 
 - `--city-speed-limit` _city-speed-limit_
   - Override the default speed limit (in mph).
