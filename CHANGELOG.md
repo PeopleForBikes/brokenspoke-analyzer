@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning].
 - Fixed the duplicated `mileage` rows when computing twice. [#1330]
 - Allowed a read-only `--cache-dir`. A file missing from a read-only cache now
   stops the command with an error naming the file. [#1339]
-- Fixed stress output for motorways & trunks which have protected 
+- Fixed stress output for motorways & trunks which have protected
   infrastructure. [#1355]
 
 [#1163]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
