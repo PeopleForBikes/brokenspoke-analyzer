@@ -1,0 +1,88 @@
+{
+  "schema_version": 2,
+  "metadata": {
+    "hyperfine_version": "2.0.0",
+    "start_time": "2026-12-06T04:54:50Z",
+    "platform": {
+      "os": "Darwin",
+      "architecture": "arm64"
+    }
+  },
+  "primary_metric": "time_wall_clock",
+  "results": [
+    {
+      "command": "bna compute --data-dir data/santa-rosa-new-mexico-united-states 'united states' 'santa rosa' 'new mexico'",
+      "measurements": [
+        {
+          "time_wall_clock": {
+            "value": 14.21,
+            "unit": "second"
+          },
+          "time_cpu": {
+            "value": 0.0011844600000000002,
+            "unit": "second"
+          },
+          "time_user": {
+            "value": 0.0004016800000000002,
+            "unit": "second"
+          },
+          "time_system": {
+            "value": 0.0007827800000000001,
+            "unit": "second"
+          },
+          "memory_peak_resident": {
+            "value": 2506752.0,
+            "unit": "byte"
+          },
+          "exit_code": 0
+        },
+        {
+          "time_wall_clock": {
+            "value": 14.35,
+            "unit": "second"
+          },
+          "time_cpu": {
+            "value": 0.0012664600000000003,
+            "unit": "second"
+          },
+          "time_user": {
+            "value": 0.00038768000000000006,
+            "unit": "second"
+          },
+          "time_system": {
+            "value": 0.0008787800000000002,
+            "unit": "second"
+          },
+          "memory_peak_resident": {
+            "value": 2523136.0,
+            "unit": "byte"
+          },
+          "exit_code": 0
+        },
+        {
+          "time_wall_clock": {
+            "value": 14.08,
+            "unit": "second"
+          },
+          "time_cpu": {
+            "value": 0.0012424600000000004,
+            "unit": "second"
+          },
+          "time_user": {
+            "value": 0.00039268000000000007,
+            "unit": "second"
+          },
+          "time_system": {
+            "value": 0.0008497800000000003,
+            "unit": "second"
+          },
+          "memory_peak_resident": {
+            "value": 2523136.0,
+            "unit": "byte"
+          },
+          "exit_code": 0
+        }
+      ]
+    }
+  ]
+}

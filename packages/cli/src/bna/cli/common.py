@@ -167,3 +167,39 @@ def version_callback(distribution: str) -> Callable[..., None]:
             raise typer.Exit
 
     return _callback
+
+
+def echo_cleaning_report(
+    item_count: int, space_gb: float, *, dry_run: bool, include_hidden: bool
+) -> None:
+    """Print how many items a cleaning command removed and the space reclaimed.
+
+    Every cleaning command (``bna cache clean``, ``bna-bench clean``) prints
+    this same report on standard output.
+
+    Parameters
+    ----------
+    item_count
+        Number of files and folders removed, or to be removed in a dry run.
+    space_gb
+        Space reclaimed, or to be reclaimed in a dry run, in GB.
+    dry_run
+        Whether nothing was removed, which adds a preview header.
+    include_hidden
+        Whether hidden items (starting with ``.``) were removed too.
+
+    Examples
+    --------
+    >>> echo_cleaning_report(3, 0.515, dry_run=True, include_hidden=True)
+    === DRY RUN PREVIEW ===
+    Deleted 3 items (including hidden)
+    Space reclaimed: 0.515 GB
+    >>> echo_cleaning_report(27, 18.246, dry_run=False, include_hidden=False)
+    Deleted 27 items (excluding hidden)
+    Space reclaimed: 18.246 GB
+    """
+    if dry_run:
+        typer.echo("=== DRY RUN PREVIEW ===")
+    hidden = "including" if include_hidden else "excluding"
+    typer.echo(f"Deleted {item_count} items ({hidden} hidden)")
+    typer.echo(f"Space reclaimed: {space_gb} GB")

@@ -10,6 +10,7 @@ resolution-markers = [
 [manifest]
 members = [
     "bna-batch",
+    "bna-bench",
     "bna-cache-warmer",
     "bna-cli",
     "bna-lib",
@@ -316,6 +317,28 @@ requires-dist = [
 ]
 
 [[package]]
+name = "bna-bench"
+source = { editable = "packages/bench" }
+dependencies = [
+    { name = "bna-cli" },
+    { name = "bna-lib" },
+    { name = "platformdirs" },
+    { name = "rich" },
+    { name = "sqlalchemy" },
+    { name = "typer" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "bna-cli", editable = "packages/cli" },
+    { name = "bna-lib", editable = "packages/lib" },
+    { name = "platformdirs", specifier = ">=4.14.0" },
+    { name = "rich", specifier = ">=15.0.0,<16" },
+    { name = "sqlalchemy", specifier = ">=2.1.6,<3" },
+    { name = "typer", specifier = ">=0.29.2,<0.30" },
+]
+
+[[package]]
 name = "bna-cache-warmer"
 source = { editable = "packages/cache-warmer" }
 dependencies = [
@@ -467,6 +490,7 @@ source = { virtual = "." }
 [package.dev-dependencies]
 dev = [
     { name = "bna-batch" },
+    { name = "bna-bench" },
     { name = "bna-cache-warmer" },
     { name = "bna-cli" },
     { name = "bna-lib" },
@@ -507,6 +531,7 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "bna-batch", editable = "packages/batch" },
+    { name = "bna-bench", editable = "packages/bench" },
     { name = "bna-cache-warmer", editable = "packages/cache-warmer" },
     { name = "bna-cli", editable = "packages/cli" },
     { name = "bna-lib", editable = "packages/lib" },

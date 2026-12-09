@@ -13,6 +13,7 @@ license = "MIT"
 [tool.uv.workspace]
 members = [
   "packages/batch",
+  "packages/bench",
   "packages/cache-warmer",
   "packages/cli",
   "packages/lib",
@@ -28,10 +29,12 @@ bna-lib = { workspace = true }
 bna-cli = { workspace = true }
 bna-cache-warmer = { workspace = true }
 bna-batch = { workspace = true }
+bna-bench = { workspace = true }
 
 [dependency-groups]
 dev = [
   "bna-batch",
+  "bna-bench",
   "bna-cache-warmer",
   "bna-cli",
   "bna-lib",
@@ -98,6 +101,8 @@ testpaths = [
   "packages/cache-warmer/tests",
   "packages/batch/src",
   "packages/batch/tests",
+  "packages/bench/src",
+  "packages/bench/tests",
 ]
 markers = [
   "australia",
@@ -120,6 +125,7 @@ markers = [
 # where first-party code is to keep its import sorting in sync with isort.
 src = [
   "packages/batch/src",
+  "packages/bench/src",
   "packages/cache-warmer/src",
   "packages/cli/src",
   "packages/lib/src",
@@ -221,6 +227,7 @@ ignore_comment_lines = true
 # packages/*/src.
 root = [
   "packages/batch/src",
+  "packages/bench/src",
   "packages/cache-warmer/src",
   "packages/cli/src",
   "packages/lib/src",
