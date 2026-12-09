@@ -212,10 +212,7 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
     sql_script_dir = res.resolve(strict=True)  # noqa: ASYNC240
     boundary_file = input_dir / f"{slug}.shp"
     output_srid = utils.get_srid(boundary_file.resolve(strict=True))
-    state_default_speed, city_default_speed = ingestor.retrieve_default_speed_limits(
-        engine,
-    )
-    logger.debug(f"{state_default_speed=}")
+    city_default_speed = ingestor.retrieve_default_speed_limit(engine)
     logger.debug(f"{city_default_speed=}")
     country = utils.normalize_country_name(country)
 
@@ -233,7 +230,6 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
             max_trip_distance=max_trip_distance,
             output_srid=output_srid,
             sql_script_dir=sql_script_dir,
-            state_default_speed=state_default_speed,
         )
 
     # Export.
