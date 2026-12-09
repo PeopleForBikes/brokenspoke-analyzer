@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning].
 - Fixed stress output for motorways & trunks which have protected
   infrastructure. [#1355]
 - Fix bug in identifying one-way contraflow and two-way cycle tracks. [#1107]
+- `configure` reloads the database configuration, so that the settings it writes
+  take effect, and warns about the ones that need a restart. [#1357]
 
 [#1163]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306
@@ -33,6 +35,7 @@ and this project adheres to [Semantic Versioning].
 [#1336]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1336
 [#1339]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1339
 [#1355]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1355
+[#1357]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1357
 [#1107]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 
 ## [3.3.0] - 2026-10-29

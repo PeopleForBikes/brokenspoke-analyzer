@@ -33,6 +33,12 @@ used for the analysis.
 bna configure [OPTIONS] COMMAND [ARGS]
 ```
 
+The settings are written with `ALTER SYSTEM`, then the configuration is
+reloaded. A few settings, such as `shared_buffers` and `max_worker_processes`,
+only take effect once the database is restarted: the command names them in a
+warning (with the Docker Compose file, restart the database with
+`docker compose restart postgres`).
+
 ### configure docker
 
 Configure a database running in a Docker container.

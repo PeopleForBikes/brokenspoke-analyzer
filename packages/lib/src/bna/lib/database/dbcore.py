@@ -1,5 +1,6 @@
 """Define functions used to manipulate database data."""
 
+import time
 import typing
 lazy import pathlib
 
@@ -129,6 +130,10 @@ def configure_system(engine: Engine, cores: int, memory_mb: int) -> None:
     """
     Configure the system parameters.
 
+    The settings are written with ``ALTER SYSTEM``, then the configuration is
+    reloaded so that they take effect. A warning names the settings that only
+    take effect once the database is restarted.
+
     This requires elevated permissions.
     """
     statements = [
@@ -150,6 +155,54 @@ def configure_system(engine: Engine, cores: int, memory_mb: int) -> None:
         f"ALTER SYSTEM SET max_parallel_maintenance_workers TO '{cores // 2}';",
     ]
     execute_with_autocommit(engine, statements)
+    pending_restart = reload_configuration(engine)
+    if pending_restart:
+        logger.warning(
+            "Restart the database to apply these settings "
+            f"(e.g. `docker compose restart postgres`): {', '.join(pending_restart)}",
+        )
+
+
+def reload_configuration(engine: Engine, timeout: float = 5.0) -> list[str]:
+    """
+    Reload the server configuration and list the settings pending a restart.
+
+    ``pg_reload_conf()`` only signals the server, which reloads its
+    configuration asynchronously: wait until this session has reloaded it
+    before reading ``pg_settings``, since ``pending_restart`` is only set by
+    the reload.
+
+    This requires elevated permissions.
+
+    Parameters
+    ----------
+    engine : Engine
+        The engine of the database to reload.
+    timeout : float
+        How long to wait for the reload, in seconds.
+
+    Returns
+    -------
+    list[str]
+        The names of the settings that only take effect once the database is
+        restarted.
+    """
+    load_time = text("SELECT pg_conf_load_time();")
+    with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as conn:
+        loaded_at = conn.execute(load_time).scalar_one()
+        conn.execute(text("SELECT pg_reload_conf();"))
+        deadline = time.monotonic() + timeout
+        while conn.execute(load_time).scalar_one() == loaded_at:
+            if time.monotonic() > deadline:
+                logger.warning("The database did not reload its configuration.")
+                break
+            time.sleep(0.05)
+        pending_restart = conn.execute(
+            text(
+                "SELECT name FROM pg_settings WHERE pending_restart ORDER BY name;",
+            ),
+        ).scalars()
+        return list(pending_restart)
 
 
 def configure_extensions(engine: Engine) -> None:
