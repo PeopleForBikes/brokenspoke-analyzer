@@ -171,6 +171,12 @@ The pipeline is: **prepare → configure → import → compute → export**, an
   `verb-noun`, following the existing style; one-off commands don't need one.
 - Markdown (including this file and `specs/`) is Prettier-checked; after editing
   it, run `npx prettier --write --prose-wrap always <file>`.
+- Always open pull requests as drafts (`gh pr create --draft`), stacked ones
+  included, and never mark one ready for review. The author does that after
+  reviewing the code themselves, then posts
+  `Self-review done ✅ ready for more eyes 👀` so that teammates know they can
+  review it (see "Pull requests created by AI agents" in
+  `.github/CONTRIBUTING.md`).
 - Use stacked pull requests whenever changes depend on each other. Each PR
   targets the branch of the one before it (`gh pr create --base <branch>`) and
   says "Stacked on #N" in its description. Independent changes go straight to
