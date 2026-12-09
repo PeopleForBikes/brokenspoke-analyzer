@@ -31,13 +31,48 @@ def unzip(
     *,
     delete_after: bool | None = True,
 ) -> None:
-    """Unzip an archive into a specific directory."""
-    # Decompress it.
-    zip_file = zip_file.resolve(strict=True)
-    with zipfile.ZipFile(zip_file) as zipped:
+    """
+    Unzip an archive into a specific directory.
+
+    Parameters
+    ----------
+    zip_file : pathlib.Path
+        The archive to extract. It may be a symlink: the archive is read through
+        it.
+    output_dir : pathlib.Path
+        The existing directory to extract the archive into.
+    delete_after : bool | None
+        Whether to delete ``zip_file`` once extracted. A symlink is removed
+        itself and its target is left untouched.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``zip_file`` or ``output_dir`` does not exist.
+    zipfile.BadZipFile
+        If ``zip_file`` is not a valid or complete zip archive. It is left in
+        place, whatever ``delete_after`` says.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> with tempfile.TemporaryDirectory() as tmp:
+    ...     root = pathlib.Path(tmp)
+    ...     archive = root / "archive.zip"
+    ...     with zipfile.ZipFile(archive, "w") as z:
+    ...         z.writestr("hello.txt", "hello")
+    ...     link = root / "link.zip"
+    ...     link.symlink_to(archive)
+    ...     unzip(link, root)
+    ...     print((root / "hello.txt").read_text(), archive.exists(), link.exists())
+    hello True False
+    """
+    # Decompress it. Only read through the resolved path: deleting it would
+    # delete the target of a symlink.
+    with zipfile.ZipFile(zip_file.resolve(strict=True)) as zipped:
         zipped.extractall(output_dir.resolve(strict=True))
 
-    # Delete the archive.
+    # Delete the archive, never what it links to.
     if delete_after:
         zip_file.unlink()
 
@@ -48,28 +83,75 @@ def gunzip(
     *,
     delete_after: bool | None = True,
 ) -> None:
-    """Gunzip a file into a specific target."""
-    # Decompress it.
-    gzip_file = gzip_file.resolve(strict=True)
+    """
+    Gunzip a file into a specific target.
+
+    Parameters
+    ----------
+    gzip_file : pathlib.Path
+        The file to decompress. It may be a symlink: the file is read through
+        it.
+    target : pathlib.Path
+        The file to write the decompressed content to.
+    delete_after : bool | None
+        Whether to delete ``gzip_file`` once decompressed. A symlink is removed
+        itself and its target is left untouched. ``gzip_file`` is kept when the
+        decompressed content cannot be written, and always deleted when it is
+        not a valid gzip file.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``gzip_file`` does not exist.
+    RuntimeError
+        If ``gzip_file`` is not a valid or complete gzip file. When it is a
+        symlink, the message names the corrupt target, which must be deleted
+        before downloading it again.
+    OSError
+        If the decompressed content cannot be written to ``target``.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> with tempfile.TemporaryDirectory() as tmp:
+    ...     root = pathlib.Path(tmp)
+    ...     archive = root / "hello.txt.gz"
+    ...     _ = archive.write_bytes(gzip.compress(b"hello"))
+    ...     link = root / "link.txt.gz"
+    ...     link.symlink_to(archive)
+    ...     gunzip(link, root / "hello.txt")
+    ...     print((root / "hello.txt").read_text(), archive.exists(), link.exists())
+    hello True False
+    """
+    # Decompress it. Only read through the resolved path: deleting it would
+    # delete the target of a symlink.
+    source = gzip_file.resolve(strict=True)
     logger.debug(f"Decompressing {gzip_file} to {target}")
-    with gzip.open(gzip_file, "rb") as f:
-        try:
+    try:
+        with gzip.open(source, "rb") as f:
             content = f.read()
-        except gzip.BadGzipFile as e:
-            delete_after = True
-            raise RuntimeError(
-                f"Bad Gzip file: {gzip_file}. Try downloading it again.",
-            ) from e
-        except EOFError as e:
-            delete_after = True
-            raise RuntimeError(
-                f"End of file error: {gzip_file}. Try downloading it again.",
-            ) from e
+    except (gzip.BadGzipFile, EOFError) as e:
+        error = (
+            "Bad Gzip file" if isinstance(e, gzip.BadGzipFile) else "End of file error"
+        )
+        # A corrupt file is useless: delete it so that the next run downloads it
+        # again. A link is deleted, but never its target, which may live in a
+        # shared or read-only cache: the user must delete it. Otherwise the next
+        # run would find it in the cache and link it again.
+        if gzip_file.is_symlink():
+            hint = "Delete it, then download it again."
         else:
-            target.resolve().write_bytes(content)
-        finally:
-            if delete_after:
-                gzip_file.unlink(missing_ok=False)
+            hint = "Try downloading it again."
+        gzip_file.unlink()
+        raise RuntimeError(f"{error}: {source}. {hint}") from e
+
+    # Write the content before deleting the archive: if writing fails, the
+    # archive is still there to try again.
+    target.resolve().write_bytes(content)
+
+    # Delete the archive, never what it links to.
+    if delete_after:
+        gzip_file.unlink()
 
 
 def file_checksum_ok(osm_file: pathlib.Path, osm_file_md5: pathlib.Path) -> bool:
@@ -91,13 +173,13 @@ def prepare_census_blocks(tabblk_file: pathlib.Path, output_dir: pathlib.Path) -
     """Prepare the census block files to match our naming convention."""
     # Unzip it.
     output_dir = output_dir.resolve()
-    unzip(tabblk_file.resolve(strict=True), output_dir, delete_after=False)
+    unzip(tabblk_file, output_dir, delete_after=False)
 
     # Rename the tabulation block files to "population".
-    # But keep the original file.s
-    tabblk2020_files = output_dir.glob(f"{tabblk_file.stem}.*")
-    for file in tabblk2020_files:
-        file.rename(output_dir / f"population{file.suffix}")
+    # But keep the original archive.
+    for file in output_dir.glob(f"{tabblk_file.stem}.*"):
+        if file.name != tabblk_file.name:
+            file.rename(output_dir / f"population{file.suffix}")
 
 
 def normalize_unicode_name(value: str, separator: str = " ") -> str:

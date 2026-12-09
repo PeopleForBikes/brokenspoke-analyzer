@@ -166,13 +166,13 @@ class CensusAdapter(SourceAdapter):
         output_dir = datastore.resolve()
 
         # Unzip it.
-        unzip(tabblk_file.resolve(strict=True), output_dir, delete_after=False)
+        unzip(tabblk_file, output_dir, delete_after=False)
 
         # Rename the tabulation block files to "population".
-        # But keep the original file.
-        tabblk2020_files = output_dir.glob(f"{tabblk_file.stem}.*")
-        for file in tabblk2020_files:
-            file.rename(output_dir / f"population{file.suffix}")
+        # But keep the original archive.
+        for file in output_dir.glob(f"{tabblk_file.stem}.*"):
+            if file.name != tabblk_file.name:
+                file.rename(output_dir / f"population{file.suffix}")
 
     def validate(self, datastore: pathlib.Path) -> None:
         """Validate downloaded data."""

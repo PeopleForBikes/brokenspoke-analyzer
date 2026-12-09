@@ -6,6 +6,7 @@ import rich
 import typer
 from loguru import logger
 
+from bna.cli import common
 from bna.lib import (
     file_utils,
 )
@@ -31,13 +32,16 @@ def clean(
     try:
         result = file_utils.delete_folder_contents_safe(
             cache_dir,
+            include_hidden=False,
             dry_run=bool(dry_run),
         )
         if not quiet:
-            if dry_run:
-                typer.echo("=== DRY RUN PREVIEW ===")
-            typer.echo(f"Deleted {result.total_item_count} items (including hidden)")
-            typer.echo(f"Space reclaimed: {result.space_gb} GB")
+            common.echo_cleaning_report(
+                result.total_item_count,
+                result.space_gb,
+                dry_run=bool(dry_run),
+                include_hidden=False,
+            )
     except Exception as e:  # noqa: BLE001
         logger.exception(f"Error: {e}")
     logger.info("Cache cleaned.")

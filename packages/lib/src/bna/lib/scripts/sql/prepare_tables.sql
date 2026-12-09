@@ -5,9 +5,6 @@
 --       e.g. psql -v nb_output_srid=2163 -f prepare_tables.sql
 ----------------------------------------
 
--- add tdg_id field to roads
-ALTER TABLE neighborhood_ways ADD COLUMN tdg_id TEXT DEFAULT uuid_generate_v4();
-
 -- drop unnecessary columns
 -- ALTER TABLE neighborhood_ways DROP COLUMN class_id;
 ALTER TABLE neighborhood_ways DROP COLUMN length;
