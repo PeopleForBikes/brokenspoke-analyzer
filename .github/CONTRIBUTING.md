@@ -11,6 +11,27 @@ In the sections below we provide instructions for how to set up a
 [development container](Development_container). Specific instructions will be
 described in other sections on this page.
 
+## Pull requests created by AI agents
+
+Every pull request needs a manual review before it is merged. An AI agent such
+as Claude Code opens pull requests under the identity of the person running it,
+and GitHub does not let that person approve their own pull request. So the
+author reviews the code first, then lets the team know:
+
+1. The agent always opens the pull request as a draft.
+2. The author reviews the whole change and fixes anything they are not happy
+   with. They answer for this code as if they had written it themselves.
+3. The author marks the pull request as ready for review, and posts this
+   comment:
+
+   ```text
+   Self-review done ✅ ready for more eyes 👀
+   ```
+
+4. A teammate reviews and approves it, as for any other pull request.
+
+Reviewers wait for that comment before starting their review.
+
 (Developer_environment)=
 
 ## Developer environment
