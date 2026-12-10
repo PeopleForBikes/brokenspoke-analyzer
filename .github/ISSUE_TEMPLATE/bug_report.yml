@@ -23,6 +23,8 @@ body:
       label: Current behavior
       description: What is happening right now?
       placeholder: Describe the unexpected behavior.
+    validations:
+      required: true
 
   - type: textarea
     id: expected_behavior
@@ -44,6 +46,13 @@ body:
         3. Step three
     validations:
       required: true
+
+  - type: textarea
+    id: code_pointers
+    attributes:
+      label: Where in the code
+      description: List the files, functions or permalinks involved, if known.
+      placeholder: e.g. packages/lib/src/bna/lib/core/exporter.py, `export_to_csv()`. Optional.
 
   - type: textarea
     id: environment

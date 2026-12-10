@@ -24,3 +24,33 @@ body:
       label: Proposed solution
       description: Describe how the feature could work.
       placeholder: Share your idea or implementation approach. Optional.
+
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance criteria
+      description: How will we know it is done? List testable statements as a checklist.
+      placeholder: |
+        - [ ] ...
+        - [ ] ...
+
+  - type: textarea
+    id: code_pointers
+    attributes:
+      label: Where in the code
+      description: List the files, functions or permalinks involved, if known.
+      placeholder: e.g. packages/lib/src/bna/lib/core/exporter.py, `export_to_csv()`. Optional.
+
+  - type: textarea
+    id: decisions
+    attributes:
+      label: Decisions
+      description: List the choices already made, such as option names, defaults or output formats.
+      placeholder: e.g. the option is named `--output-format`, defaults to `csv`. Optional.
+
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Out of scope
+      description: What does this request deliberately not cover?
+      placeholder: Optional.
