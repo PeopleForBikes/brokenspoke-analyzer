@@ -29,7 +29,7 @@ body:
     id: acceptance_criteria
     attributes:
       label: Acceptance criteria
-      description: How will we know it is done? List testable statements as a checklist.
+      description: How will we know it is done? List testable statements as a checklist. Maintainers may complete it if you leave it empty.
       placeholder: |
         - [ ] ...
         - [ ] ...
@@ -38,19 +38,19 @@ body:
     id: code_pointers
     attributes:
       label: Where in the code
-      description: List the files, functions or permalinks involved, if known.
+      description: List the files, functions or permalinks involved, if known. Maintainers may complete it if you leave it empty.
       placeholder: e.g. packages/lib/src/bna/lib/core/exporter.py, `export_to_csv()`. Optional.
 
   - type: textarea
     id: decisions
     attributes:
       label: Decisions
-      description: List the choices already made, such as option names, defaults or output formats.
+      description: List the choices already made, such as option names, defaults or output formats. Maintainers may complete it if you leave it empty.
       placeholder: e.g. the option is named `--output-format`, defaults to `csv`. Optional.
 
   - type: textarea
     id: out_of_scope
     attributes:
       label: Out of scope
-      description: What does this request deliberately not cover?
+      description: What does this request deliberately not cover? Maintainers may complete it if you leave it empty.
       placeholder: Optional.

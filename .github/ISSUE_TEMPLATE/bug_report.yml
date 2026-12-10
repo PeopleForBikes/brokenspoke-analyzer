@@ -51,7 +51,7 @@ body:
     id: code_pointers
     attributes:
       label: Where in the code
-      description: List the files, functions or permalinks involved, if known.
+      description: List the files, functions or permalinks involved, if known. Maintainers may complete it if you leave it empty.
       placeholder: e.g. packages/lib/src/bna/lib/core/exporter.py, `export_to_csv()`. Optional.
 
   - type: textarea
