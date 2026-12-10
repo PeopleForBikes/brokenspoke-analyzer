@@ -44,7 +44,7 @@ def all_(
             fips_code=fips_code,
             lodes_year=lodes_year,
             region=region,
-            city_speed_limit_override=common.speed_limit_override(city_speed_limit),
+            city_speed_limit_override=city_speed_limit,
         ),
     )
 
@@ -116,5 +116,5 @@ def osm(
         database_url=database_url,
         fips_code=fips_code,
         region=region,
-        city_speed_limit_override=common.speed_limit_override(city_speed_limit),
+        city_speed_limit_override=city_speed_limit,
     )

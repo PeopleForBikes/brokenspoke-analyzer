@@ -315,7 +315,7 @@ def manage_speed_limits(
     city_fips: str,
     state_speed_limits_csv: pathlib.Path,
     city_speed_limits_csv: pathlib.Path,
-    city_speed_limit_override: str | None = None,
+    city_speed_limit_override: int | None = None,
 ) -> None:
     """Manage the state and city speed limits.."""
     # Prepare speed tables.
@@ -418,7 +418,7 @@ def import_osm_data(
     city_fips: str,
     state_speed_limits_csv: pathlib.Path,
     city_speed_limits_csv: pathlib.Path,
-    city_speed_limit_override: str | None = None,
+    city_speed_limit_override: int | None = None,
 ) -> None:
     """
     Import data related to OSM.
@@ -501,7 +501,7 @@ async def import_all(
     city_fips: str,
     state: str | None = None,
     lodes_year: int | None = None,
-    city_speed_limit_override: str | None = None,
+    city_speed_limit_override: int | None = None,
 ) -> None:
     """Import all the data."""
     import_neighborhood(
@@ -604,7 +604,7 @@ def osm_wrapper(
     database_url: str,
     fips_code: str,
     region: str,
-    city_speed_limit_override: str | None = None,
+    city_speed_limit_override: int | None = None,
 ) -> None:
     """
     Wrap the `import_osm_data` function.
@@ -654,7 +654,7 @@ async def all_wrapper(
     fips_code: str = constant.DEFAULT_CITY_FIPS_CODE,
     region: str,
     lodes_year: int | None = None,
-    city_speed_limit_override: str | None = None,
+    city_speed_limit_override: int | None = None,
 ) -> None:
     """
     Wrap the all the `import_*` functions.

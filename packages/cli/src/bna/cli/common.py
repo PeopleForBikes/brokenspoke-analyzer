@@ -135,34 +135,6 @@ WorldPopYear = Annotated[
 ]
 
 
-def speed_limit_override(city_speed_limit: int | None) -> str | None:
-    """
-    Return the city speed limit override to pass to the ingestor.
-
-    Without one, the ingestor stores the city speed limit of the prepared data:
-    the one ``prepare`` set for a non-US city, or the US city speed limit data.
-
-    Parameters
-    ----------
-    city_speed_limit : int | None
-        The city speed limit (in mph) given with ``--city-speed-limit``, if any.
-
-    Returns
-    -------
-    str | None
-        The override, or ``None`` to use the prepared data.
-
-    Examples:
-        >>> speed_limit_override(25)
-        '25'
-
-        >>> speed_limit_override(None) is None
-        True
-
-    """
-    return str(city_speed_limit) if city_speed_limit is not None else None
-
-
 def version_callback(distribution: str) -> Callable[..., None]:
     """Build a ``--version`` option callback for a distribution.
 

@@ -104,7 +104,7 @@ def run_override(
                 "region": "new south wales",
                 "city_speed_limit": 25,
             },
-            "25",
+            25,
             id="non-US city with an explicit speed limit",
         ),
         pytest.param(
@@ -127,7 +127,7 @@ def run_override(
                 "fips_code": "3570670",
                 "city_speed_limit": 25,
             },
-            "25",
+            25,
             id="US city with an explicit speed limit",
         ),
     ],
@@ -138,7 +138,7 @@ def test_import_all_passes_the_same_city_speed_limit_as_run(
     all_wrapper_calls: list[dict[str, Any]],
     args: list[str],
     kwargs: dict[str, Any],
-    expected: str | None,
+    expected: int | None,
 ) -> None:
     """Ensure ``bna import all`` and ``bna run`` store the same city speed limit."""
     imported = import_all_override(tmp_path, all_wrapper_calls, args)
@@ -156,7 +156,7 @@ def test_import_all_passes_the_same_city_speed_limit_as_run(
         ),
         pytest.param(
             ["australia", "orange", "new south wales", "--city-speed-limit", "25"],
-            "25",
+            25,
             id="with a speed limit",
         ),
     ],
@@ -165,7 +165,7 @@ def test_import_osm_passes_the_city_speed_limit(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: pathlib.Path,
     args: list[str],
-    expected: str | None,
+    expected: int | None,
 ) -> None:
     """Ensure ``bna import osm`` passes ``--city-speed-limit`` to the ingestor."""
     calls: list[dict[str, Any]] = []
