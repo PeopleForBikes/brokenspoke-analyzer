@@ -33,6 +33,9 @@ and this project adheres to [Semantic Versioning].
   [#1332]
 - `--city-speed-limit` refuses values below 1: `prepare` replaced 0 with 30
   while the import stored 0. [#1332]
+- Fixed stress output for motorways & trunks which have protected
+  infrastructure. [#1355]
+- Fix bug in identifying one-way contraflow and two-way cycle tracks. [#1107]
 
 [#1163]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306
@@ -40,6 +43,8 @@ and this project adheres to [Semantic Versioning].
 [#1332]: https://github.com/PeopleForBikes/brokenspoke-analyzer/issues/1332
 [#1336]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1336
 [#1339]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1339
+[#1355]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1355
+[#1107]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 
 ## [3.3.0] - 2026-10-29
 
