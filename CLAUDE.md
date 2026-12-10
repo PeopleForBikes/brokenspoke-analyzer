@@ -171,6 +171,10 @@ The pipeline is: **prepare → configure → import → compute → export**, an
   `verb-noun`, following the existing style; one-off commands don't need one.
 - Markdown (including this file and `specs/`) is Prettier-checked; after editing
   it, run `npx prettier --write --prose-wrap always <file>`.
+- A branch for an existing GitHub issue is named
+  `issues/<issue_number>/<issue-very-short-title>`, e.g.
+  `issues/1332/city-speed-limit`. Other branches keep a prefix such as `fix/`,
+  `feature/`, `spike/` or `docs/`.
 - Always open pull requests as drafts (`gh pr create --draft`), stacked ones
   included, and never mark one ready for review. The author does that after
   reviewing the code themselves, then posts
