@@ -274,6 +274,44 @@ def test_load_env_file_without_a_env_file(env_repo: pathlib.Path) -> None:
     assert "DATABASE_URL" not in os.environ
 
 
+def test_load_env_file_undecodable_is_skipped_with_a_warning(
+    env_repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Ensure a ``.env`` that is not UTF-8 warns instead of failing."""
+    (env_repo / ".env").write_bytes(b"DATABASE_URL=postgresql://p\xe9@localhost\n")
+    assert main.load_env_file() is None
+    assert "DATABASE_URL" not in os.environ
+    assert ".env is not loaded" in capsys.readouterr().err
+
+
+def test_load_env_file_unreadable_is_skipped_with_a_warning(
+    env_repo: pathlib.Path,
+    mocker: MockerFixture,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Ensure a ``.env`` that cannot be read warns instead of failing."""
+    env_file = env_repo.resolve() / ".env"
+    mocker.patch(
+        "dotenv.load_dotenv",
+        side_effect=PermissionError(13, "Permission denied", str(env_file)),
+    )
+    assert main.load_env_file() is None
+    err = capsys.readouterr().err
+    assert f"{env_file} is not loaded: {env_file}: Permission denied" in err
+
+
+def test_compare_runs_despite_an_undecodable_env_file(
+    env_repo: pathlib.Path, tmp_path: pathlib.Path, mocker: MockerFixture
+) -> None:
+    """Ensure a broken ``.env`` does not stop a command that needs no database."""
+    (env_repo / ".env").write_bytes(b"\xff\xfe\n")
+    a = export(tmp_path / "a")
+    mocker.patch.object(sys, "argv", ["bna-bench", "compare", str(a), str(a)])
+    with pytest.raises(SystemExit) as raised:
+        main.main()
+    assert raised.value.code == 0
+
+
 def test_load_env_file_outside_a_repository(
     env_repo: pathlib.Path, mocker: MockerFixture
 ) -> None:

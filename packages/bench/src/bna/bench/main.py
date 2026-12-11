@@ -109,10 +109,11 @@ def load_env_file() -> pathlib.Path | None:
     Its variables fill the environment without replacing the ones already set,
     so an exported ``DATABASE_URL`` (or ``--database-url``) still wins. They
     also reach the ``bna`` commands that ``bna-bench`` starts. Nothing is loaded
-    outside a git repository.
+    outside a git repository. A file that cannot be read or decoded is skipped
+    with a warning, since most commands do not need it.
 
     Returns:
-        The file loaded, or ``None`` when there is none.
+        The file loaded, or ``None`` when there is none or it cannot be loaded.
     """
     try:
         env_file = trees.repo_root() / ".env"
@@ -120,7 +121,14 @@ def load_env_file() -> pathlib.Path | None:
         return None
     if not env_file.is_file():
         return None
-    dotenv.load_dotenv(env_file, override=False)
+    try:
+        dotenv.load_dotenv(env_file, override=False)
+    except (OSError, UnicodeDecodeError) as e:
+        reason = describe(e) if isinstance(e, OSError) else str(e)
+        typer.secho(
+            f"Warning: {env_file} is not loaded: {reason}", err=True, fg="yellow"
+        )
+        return None
     return env_file
 
 
