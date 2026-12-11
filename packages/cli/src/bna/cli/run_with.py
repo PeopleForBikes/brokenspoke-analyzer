@@ -11,6 +11,7 @@ from loguru import logger
 
 from bna.cli import (
     common,
+    configure,
     export,
     prepare,
 )
@@ -62,7 +63,7 @@ def compose(
             check=True,
             capture_output=not verbose,
         )
-        configure_compose_db(database_url)
+        configure.docker(database_url)
         export_dir_: pathlib.Path | None = asyncio.run(
             run_(
                 block_population=block_population,
@@ -101,42 +102,6 @@ def compose(
             capture_output=True,
         )
     return export_dir_
-
-
-def configure_compose_db(database_url: str) -> None:
-    """
-    Configure the Docker Compose database, then restart it to apply its settings.
-
-    The database is new, so the settings that only take effect after a restart,
-    such as ``shared_buffers``, are always pending: rather than warning about
-    them, restart the database and wait until it is healthy again.
-
-    Parameters
-    ----------
-    database_url : str
-        The URL of the Docker Compose database.
-    """
-    console = rich.get_console()
-    console.log("[green]Configuring the Docker database...")
-    engine = dbcore.create_psycopg_engine(database_url)
-    try:
-        pending_restart = dbcore.configure_docker_db(engine, warn_restart=False)
-    finally:
-        engine.dispose()
-    # `None` means the settings pending a restart are unknown: restart anyway.
-    if pending_restart == []:
-        return
-    console.log("[green]Restarting the Docker database to apply its settings...")
-    subprocess.run(
-        ["docker", "compose", "restart", "postgres"],
-        check=True,
-        capture_output=not verbose,
-    )
-    subprocess.run(
-        ["docker", "compose", "up", "-d", "--wait"],
-        check=True,
-        capture_output=not verbose,
-    )
 
 
 async def run_(  # noqa: C901, PLR0912, PLR0915

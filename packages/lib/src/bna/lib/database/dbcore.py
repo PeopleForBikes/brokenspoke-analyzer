@@ -96,50 +96,21 @@ def export_to_csv(engine: Engine, csvfile: pathlib.Path, query: str) -> None:
     runner.run_psql_command_string(database_url, psql_cmd)
 
 
-def configure_db(
-    engine: Engine,
-    cores: int,
-    memory_mb: int,
-    pguser: str,
-    *,
-    warn_restart: bool = True,
-) -> list[str] | None:
+def configure_db(engine: Engine, cores: int, memory_mb: int, pguser: str) -> None:
     """
     Configure the database.
 
     Configures the database with the appropriate settings, extensions and schemas.
 
     This function is idempotent.
-
-    Returns
-    -------
-    list[str] | None
-        The settings pending a restart, as ``configure_system`` returns them.
     """
-    pending_restart = configure_system(
-        engine,
-        cores,
-        memory_mb,
-        warn_restart=warn_restart,
-    )
+    configure_system(engine, cores, memory_mb)
     configure_extensions(engine)
     configure_schemas(engine, pguser)
-    return pending_restart
 
 
-def configure_docker_db(
-    engine: Engine,
-    *,
-    warn_restart: bool = True,
-) -> list[str] | None:
-    """
-    Configure a database running in Docker.
-
-    Returns
-    -------
-    list[str] | None
-        The settings pending a restart, as ``configure_system`` returns them.
-    """
+def configure_docker_db(engine: Engine) -> None:
+    """Configure a database running in Docker."""
     database_url = engine.engine.url
     pguser = database_url.username
     if not pguser:
@@ -147,13 +118,7 @@ def configure_docker_db(
     docker_info = runner.run_docker_info()
     docker_cores = docker_info["NCPU"]
     docker_memory_mb = docker_info["MemTotal"] // (1024**2)
-    return configure_db(
-        engine,
-        docker_cores,
-        docker_memory_mb,
-        pguser,
-        warn_restart=warn_restart,
-    )
+    configure_db(engine, docker_cores, docker_memory_mb, pguser)
 
 
 def create_psycopg_engine(database_url: str) -> Engine:
@@ -172,8 +137,6 @@ def configure_system(
     engine: Engine,
     cores: int,
     memory_mb: int,
-    *,
-    warn_restart: bool = True,
 ) -> list[str] | None:
     """
     Configure the system parameters.
@@ -193,9 +156,6 @@ def configure_system(
         The number of cores to configure for.
     memory_mb : int
         The memory to configure for, in MB.
-    warn_restart : bool
-        Whether to warn about the settings that need a restart, for the
-        callers that do not restart the database themselves.
 
     Returns
     -------
@@ -224,16 +184,15 @@ def configure_system(
     ]
     execute_with_autocommit(engine, statements)
     pending_restart = reload_configuration(engine)
-    if warn_restart:
-        if pending_restart is None:
-            logger.warning(
-                "Restart the database server to make sure the settings are applied.",
-            )
-        elif pending_restart:
-            logger.warning(
-                "Restart the database server to apply these settings: "
-                f"{', '.join(pending_restart)}",
-            )
+    if pending_restart is None:
+        logger.warning(
+            "Restart the database server to make sure the settings are applied.",
+        )
+    elif pending_restart:
+        logger.warning(
+            "Restart the database server to apply these settings: "
+            f"{', '.join(pending_restart)}",
+        )
     return pending_restart
 
 
