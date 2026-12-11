@@ -37,7 +37,7 @@ and this project adheres to [Semantic Versioning].
 [#1339]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1339
 [#1355]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1355
 [#1357]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1357
-[#1107]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
+[#1107]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1107
 
 ## [3.3.0] - 2026-10-29
 
