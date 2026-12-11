@@ -13,6 +13,7 @@ import sys
 from typing import Annotated
 
 import typer
+lazy import dotenv
 
 from bna.bench import (
     display,
@@ -101,14 +102,38 @@ def describe(error: OSError) -> str:
     return f"{error.filename}: {reason}" if error.filename else reason
 
 
+def load_env_file() -> pathlib.Path | None:
+    """
+    Load the ``.env`` file at the root of the repository, if there is one.
+
+    Its variables fill the environment without replacing the ones already set,
+    so an exported ``DATABASE_URL`` (or ``--database-url``) still wins. They
+    also reach the ``bna`` commands that ``bna-bench`` starts. Nothing is loaded
+    outside a git repository.
+
+    Returns:
+        The file loaded, or ``None`` when there is none.
+    """
+    try:
+        env_file = trees.repo_root() / ".env"
+    except trees.TreeError:
+        return None
+    if not env_file.is_file():
+        return None
+    dotenv.load_dotenv(env_file, override=False)
+    return env_file
+
+
 def main() -> None:
     """
     Run ``bna-bench``.
 
-    An unexpected exception still prints its traceback, but exits with 2
-    (error) rather than Python's 1, which ``bna-bench`` uses for "differs".
+    The repository's ``.env`` file is loaded first (see ``load_env_file``). An
+    unexpected exception still prints its traceback, but exits with 2 (error)
+    rather than Python's 1, which ``bna-bench`` uses for "differs".
     """
     try:
+        load_env_file()
         app()
     except Exception as e:  # noqa: BLE001
         sys.excepthook(type(e), e, e.__traceback__)
@@ -246,7 +271,8 @@ def run(
         str | None,
         typer.Option(
             envvar="DATABASE_URL",
-            help="Database URL; start one with `just compose-up`.",
+            help="Database URL; start one with `just compose-up`. Also read "
+            "from the .env file at the root of the repository.",
             show_default=False,
         ),
     ] = None,
@@ -256,9 +282,10 @@ def run(
     Run a ref and its baseline on the same inputs, and compare their results.
 
     Each ref runs from its own git worktree of the local repository (nothing is
-    fetched), against the database of DATABASE_URL, which is reset before each
-    analysis: run one bench at a time per database. Exits with 0 (same), 1
-    (differs) or 2 (error or failure).
+    fetched), against the database of DATABASE_URL (exported, or read from the
+    repository's .env file), which is reset before each analysis: run one bench
+    at a time per database. Exits with 0 (same), 1 (differs) or 2 (error or
+    failure).
     """
     request = runner.Request(
         candidate=candidate,
