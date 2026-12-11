@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -204,6 +205,7 @@ def test_unexpected_exception_exits_2(
     mocker.patch.object(sys, "argv", ["bna-bench", "compare", str(a), str(a)])
     # Typer installs its own hook; restore the original after the test.
     mocker.patch.object(sys, "excepthook", sys.excepthook)
+    mocker.patch.object(main, "load_env_file")
     with pytest.raises(SystemExit) as raised:
         main.main()
     assert raised.value.code == 2
@@ -218,9 +220,141 @@ def test_main_keeps_the_exit_code(
     """Ensure the console script exits with the command's own exit code."""
     a = export(tmp_path / "a")
     mocker.patch.object(sys, "argv", ["bna-bench", "compare", str(a), str(a)])
+    mocker.patch.object(main, "load_env_file")
     with pytest.raises(SystemExit) as raised:
         main.main()
     assert raised.value.code == 0
+
+
+# --- .env ------------------------------------------------------------------
+
+ENV_URL = "postgresql://postgres:postgres@localhost:5432/postgres"
+
+
+@pytest.fixture
+def env_repo(
+    tmp_path: pathlib.Path, mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
+) -> pathlib.Path:
+    """
+    Make a throwaway repository with a ``.env``, and work from a subfolder.
+
+    The environment is restored after the test, and ``DATABASE_URL`` is unset.
+    """
+    repo = tmp_path / "repo"
+    (repo / "sub").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    (repo / ".env").write_text(f"DATABASE_URL={ENV_URL}\nBNA_BENCH_TEST=42\n")
+    mocker.patch.dict(os.environ)
+    os.environ.pop("DATABASE_URL", None)
+    os.environ.pop("BNA_BENCH_TEST", None)
+    monkeypatch.chdir(repo / "sub")
+    return repo
+
+
+def test_load_env_file_from_a_subfolder(env_repo: pathlib.Path) -> None:
+    """Ensure every variable of the repository's ``.env`` is loaded."""
+    assert main.load_env_file() == env_repo.resolve() / ".env"
+    assert os.environ["DATABASE_URL"] == ENV_URL
+    assert os.environ["BNA_BENCH_TEST"] == "42"
+
+
+def test_load_env_file_keeps_exported_variables(env_repo: pathlib.Path) -> None:
+    """Ensure an exported variable wins over the ``.env`` file."""
+    del env_repo
+    os.environ["DATABASE_URL"] = "postgresql://elsewhere/db"
+    main.load_env_file()
+    assert os.environ["DATABASE_URL"] == "postgresql://elsewhere/db"
+    assert os.environ["BNA_BENCH_TEST"] == "42"
+
+
+def test_load_env_file_without_a_env_file(env_repo: pathlib.Path) -> None:
+    """Ensure a repository without ``.env`` loads nothing."""
+    (env_repo / ".env").unlink()
+    assert main.load_env_file() is None
+    assert "DATABASE_URL" not in os.environ
+
+
+def test_load_env_file_undecodable_is_skipped_with_a_warning(
+    env_repo: pathlib.Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Ensure a ``.env`` that is not UTF-8 warns instead of failing."""
+    (env_repo / ".env").write_bytes(b"DATABASE_URL=postgresql://p\xe9@localhost\n")
+    assert main.load_env_file() is None
+    assert "DATABASE_URL" not in os.environ
+    assert ".env is not loaded" in capsys.readouterr().err
+
+
+def test_load_env_file_unreadable_is_skipped_with_a_warning(
+    env_repo: pathlib.Path,
+    mocker: MockerFixture,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Ensure a ``.env`` that cannot be read warns instead of failing."""
+    env_file = env_repo.resolve() / ".env"
+    mocker.patch(
+        "dotenv.load_dotenv",
+        side_effect=PermissionError(13, "Permission denied", str(env_file)),
+    )
+    assert main.load_env_file() is None
+    err = capsys.readouterr().err
+    assert f"{env_file} is not loaded: {env_file}: Permission denied" in err
+
+
+def test_compare_runs_despite_an_undecodable_env_file(
+    env_repo: pathlib.Path, tmp_path: pathlib.Path, mocker: MockerFixture
+) -> None:
+    """Ensure a broken ``.env`` does not stop a command that needs no database."""
+    (env_repo / ".env").write_bytes(b"\xff\xfe\n")
+    a = export(tmp_path / "a")
+    mocker.patch.object(sys, "argv", ["bna-bench", "compare", str(a), str(a)])
+    with pytest.raises(SystemExit) as raised:
+        main.main()
+    assert raised.value.code == 0
+
+
+def test_load_env_file_outside_a_repository(
+    env_repo: pathlib.Path, mocker: MockerFixture
+) -> None:
+    """Ensure nothing is loaded, and nothing fails, outside a repository."""
+    del env_repo
+    mocker.patch.object(trees, "repo_root", side_effect=trees.TreeError("no repo"))
+    assert main.load_env_file() is None
+    assert "DATABASE_URL" not in os.environ
+
+
+@pytest.mark.parametrize(
+    ("exported", "flag", "expected"),
+    [
+        (None, [], ENV_URL),
+        ("postgresql://exported/db", [], "postgresql://exported/db"),
+        (
+            "postgresql://exported/db",
+            ["--database-url", "postgresql://flag/db"],
+            "postgresql://flag/db",
+        ),
+    ],
+)
+def test_run_reads_the_database_url_from_the_env_file(
+    env_repo: pathlib.Path,
+    mocker: MockerFixture,
+    exported: str | None,
+    flag: list[str],
+    expected: str,
+) -> None:
+    """Ensure ``--database-url`` wins over the export, which wins over ``.env``."""
+    del env_repo
+    if exported is not None:
+        os.environ["DATABASE_URL"] = exported
+    preflight = mocker.patch(
+        "bna.bench.runner.preflight", side_effect=database.DatabaseError("stop")
+    )
+    mocker.patch.object(
+        sys, "argv", ["bna-bench", "run", "feature", "spain", "valencia", *flag]
+    )
+    with pytest.raises(SystemExit) as raised:
+        main.main()
+    assert raised.value.code == 2
+    assert preflight.call_args.args[0].database_url == expected
 
 
 # --- run -------------------------------------------------------------------

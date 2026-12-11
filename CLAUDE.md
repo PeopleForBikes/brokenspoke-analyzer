@@ -115,10 +115,11 @@ The pipeline is: **prepare → configure → import → compute → export**, an
   the analysis for some cities on shared inputs, compares the exports and
   optionally times both refs (hyperfine if installed, a built-in timer
   otherwise); `clean` removes the worktrees. `run` needs `git`, `uv` and a
-  database started by a person (no Docker). Reports are rendered with Rich on a
-  terminal and printed as Markdown when piped (`--format markdown` forces it,
-  e.g. for `| mdcat`). Depends on both the library and the CLI through uv
-  workspace sources.
+  database started by a person (no Docker). It loads the repository's `.env`
+  first, without overriding exported variables, so `DATABASE_URL` needs no
+  export. Reports are rendered with Rich on a terminal and printed as Markdown
+  when piped (`--format markdown` forces it, e.g. for `| mdcat`). Depends on
+  both the library and the CLI through uv workspace sources.
 - Each member owns its tests under `packages/<member>/tests/`, mirroring the
   layout below its `src/bna/<member>/` (e.g.
   `packages/lib/tests/core/test_analysis.py`), and each is independently

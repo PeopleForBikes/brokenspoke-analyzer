@@ -19,7 +19,10 @@ from sqlalchemy.exc import (
 from bna.bench.report import Setting
 from bna.lib.database import dbcore
 
-START_HINT = "start one with `just compose-up`, then set DATABASE_URL"
+START_HINT = (
+    "start one with `just compose-up`, then set DATABASE_URL "
+    "or add it to the repository's .env file"
+)
 
 # Read what `ALTER SYSTEM` wrote, and what the server has in effect.
 SETTINGS_QUERY = """
