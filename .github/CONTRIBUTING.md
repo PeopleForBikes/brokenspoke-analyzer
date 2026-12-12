@@ -218,6 +218,27 @@ If the database itself needs a fresh start, recreate it outside the sandbox with
 must then run `bna configure custom` again. When you are done, stop the
 database, outside the sandbox, with `just compose-down`.
 
+### Claude Code settings
+
+Contributors choose how they work with AI agents: some use the nono sandbox and
+the team's Claude Code settings, others do not. So this repository, like every
+PeopleForBikes repository, does not commit Claude Code settings: there is no
+`.claude/settings.json`, and Git ignores it.
+
+To use the team's shared settings (permission rules, the `pfb-plugins`
+marketplace and the `pfb-sdld` plugin), merge them from [ai-toolkit] into your
+own `.claude/settings.local.json`, which Git ignores too. From a clone of
+ai-toolkit, up to date with its `main` branch:
+
+```bash
+python3 scripts/sync_claude_settings.py claude/settings/base.json \
+  path/to/brokenspoke-analyzer/.claude/settings.local.json
+```
+
+The merge only adds entries, so your own settings are kept. Run it again
+whenever the shared settings change.
+
+[ai-toolkit]: https://github.com/PeopleForBikes/ai-toolkit
 [nono]: https://nono.sh
 
 (Development_container)=
