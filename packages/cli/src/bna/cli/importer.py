@@ -24,6 +24,7 @@ def all_(
     region: common.Region = None,
     fips_code: common.FIPSCode = common.DEFAULT_CITY_FIPS_CODE,
     lodes_year: common.LODESYear = None,
+    city_speed_limit: common.SpeedLimit = None,
 ) -> None:
     """Import all files into database."""
     # Make MyPy happy.
@@ -43,6 +44,7 @@ def all_(
             fips_code=fips_code,
             lodes_year=lodes_year,
             region=region,
+            city_speed_limit_override=city_speed_limit,
         ),
     )
 
@@ -98,6 +100,7 @@ def osm(
     city: common.City,
     region: common.Region = None,
     fips_code: common.FIPSCode = common.DEFAULT_CITY_FIPS_CODE,
+    city_speed_limit: common.SpeedLimit = None,
 ) -> None:
     """Import OSM data."""
     # Make mypy happy.
@@ -113,4 +116,5 @@ def osm(
         database_url=database_url,
         fips_code=fips_code,
         region=region,
+        city_speed_limit_override=city_speed_limit,
     )
