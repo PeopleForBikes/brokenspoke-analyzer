@@ -86,8 +86,7 @@ def features(
 def stress(
     engine: Engine,
     sql_script_dir: pathlib.Path,
-    state_default_speed: int | None,
-    city_default_speed: int | None,
+    city_default_speed: int,
 ) -> None:
     """Compute stress levels."""
     sql_script_dir = sql_script_dir.resolve(strict=True)
@@ -146,7 +145,7 @@ def stress(
     sql_script = sql_stress_script_dir / "stress_segments_lower_order.sql"
     bind_params = {
         "class": "residential",
-        "default_speed": city_default_speed or state_default_speed,
+        "default_speed": city_default_speed,
         "default_lanes": 1,
     }
     dbcore.execute_sql_file(engine, sql_script, bind_params)
@@ -500,8 +499,7 @@ def all_(
     database_url: str,
     sql_script_dir: pathlib.Path,
     output_srid: int,
-    state_default_speed: int | None,
-    city_default_speed: int | None,
+    city_default_speed: int,
     buffer: int = constant.DEFAULT_BUFFER,
     max_trip_distance: int = constant.DEFAULT_MAX_TRIP_DISTANCE,
     *,
@@ -517,7 +515,6 @@ def all_(
         max_trip_distance=max_trip_distance,
         output_srid=output_srid,
         sql_script_dir=sql_script_dir,
-        state_default_speed=state_default_speed,
     )
 
 
@@ -527,11 +524,10 @@ def parts(
     sql_script_dir: pathlib.Path,
     output_srid: int,
     buffer: int = constant.DEFAULT_BUFFER,
-    city_default_speed: int | None,
+    city_default_speed: int,
     compute_parts: list[constant.ComputePart] | None = constant.DEFAULT_COMPUTE_PARTS,
     import_jobs: bool,
     max_trip_distance: int = constant.DEFAULT_MAX_TRIP_DISTANCE,
-    state_default_speed: int | None,
 ) -> None:
     """Cherry pick the parts of the analysis to compute."""
     # Make mypy happy.
@@ -558,7 +554,6 @@ def parts(
         stress(
             engine,
             sql_script_dir,
-            state_default_speed,
             city_default_speed,
         )
 
