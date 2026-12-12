@@ -13,6 +13,7 @@ dependencies = [
   "bna-cli",
   "bna-lib",
   "platformdirs>=4.14.0",
+  "python-dotenv>=1.2.4,<2",
   "rich>=15.0.0,<16",
   "sqlalchemy>=2.1.6,<3",
   "typer>=0.29.2,<0.30",
