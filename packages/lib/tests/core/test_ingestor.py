@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 @pytest.mark.parametrize(
     ("city_fips", "expected"),
     [
-        pytest.param("0", "0000000", id="non-US city"),
+        pytest.param("0000000", "0000000", id="non-US city"),
         pytest.param("3570670", "3570670", id="US city"),
     ],
 )
@@ -55,5 +55,5 @@ def test_retrieve_city_speed_limit_finds_the_prepared_non_us_speed(
         "retrieve_speed_limit",
         lambda _, query: queries.append(query),
     )
-    ingestor.retrieve_city_speed_limit(None, "0")  # ty: ignore[invalid-argument-type]
+    ingestor.retrieve_city_speed_limit(None, "0000000")  # ty: ignore[invalid-argument-type]
     assert f"fips_code_city = '{row['fips_code_city']}'" in queries[0]

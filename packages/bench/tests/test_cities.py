@@ -42,7 +42,7 @@ def test_empty_region_falls_back_to_the_country(tmp_path: pathlib.Path) -> None:
     csv_file = tmp_path / "cities.csv"
     csv_file.write_text("country,region,city,fips_code\nspain,,valencia,\n")
     [city] = cities.read_cities(csv_file)
-    assert city == cities.City("spain", "valencia", "spain", "0")
+    assert city == cities.City("spain", "valencia", "spain", "0000000")
 
 
 def test_missing_file(tmp_path: pathlib.Path) -> None:
@@ -76,5 +76,5 @@ def test_single_city_from_command_line_values() -> None:
         "spain",
         "valencia",
         "spain",
-        "0",
+        "0000000",
     ]

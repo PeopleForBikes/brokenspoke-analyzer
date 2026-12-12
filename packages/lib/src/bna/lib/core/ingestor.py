@@ -289,15 +289,8 @@ def retrieve_state_speed_limit(engine: Engine, state_fips: str) -> str | None:
 
 
 def retrieve_city_speed_limit(engine: Engine, city_fips: str) -> str | None:
-    """
-    Retrieve the city speed limit from the imported speed limit data.
-
-    ``fips_code_city`` is a ``char(7)``: ``prepare`` writes ``0000000`` for a
-    non-US city, whose FIPS code is ``0``, so the code is padded to match.
-    """
-    query = (
-        f"SELECT speed FROM city_speed WHERE fips_code_city = '{city_fips.zfill(7)}';"
-    )
+    """Retrieve the city speed limit from the imported speed limit data."""
+    query = f"SELECT speed FROM city_speed WHERE fips_code_city = '{city_fips}';"
     return retrieve_speed_limit(engine, query)
 
 
@@ -319,9 +312,10 @@ def manage_speed_limits(
 ) -> None:
     """Manage the state and city speed limits.."""
     # Prepare speed tables.
-    sql_script_dir = pathlib.Path(script_dir._paths[0]) / "sql"  # # ty:ignore[missing-attribute]
-    speed_table_script = sql_script_dir / "speed_tables.sql"
-    dbcore.execute_sql_file(engine, speed_table_script)
+    with resources.as_file(
+        script_dir / "sql" / "speed_tables.sql"
+    ) as speed_table_script:
+        dbcore.execute_sql_file(engine, speed_table_script)
 
     # Manage state speed limit.
     logger.info("Importing state speed limits...")

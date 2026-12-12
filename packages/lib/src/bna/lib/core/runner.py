@@ -10,7 +10,7 @@ lazy from importlib import resources
 
 from loguru import logger
 
-NON_US_STATE_FIPS = "0"
+NON_US_STATE_FIPS = "00"
 NON_US_STATE_ABBREV = "ZZ"
 
 

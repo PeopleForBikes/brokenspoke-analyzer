@@ -20,7 +20,7 @@ GDF_CLASS_BOUNDARY = "boundary"
 
 # Default values shared by the library and its frontends.
 DEFAULT_BUFFER = 2680
-DEFAULT_CITY_FIPS_CODE = "0"  # "0" means an non-US city.
+DEFAULT_CITY_FIPS_CODE = "0000000"  # "0000000" means an non-US city.
 DEFAULT_COMPUTE_PARTS = COMPUTE_PARTS_ALL
 DEFAULT_MAX_TRIP_DISTANCE = 2680
 DEFAULT_RETRIES = 2
