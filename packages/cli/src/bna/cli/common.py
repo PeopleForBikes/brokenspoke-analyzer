@@ -125,7 +125,7 @@ Retries = Annotated[
 ]
 SpeedLimit = Annotated[
     int | None,
-    typer.Option(help="override the city default speed limit (in mph)"),
+    typer.Option(min=1, help="override the city default speed limit (in mph)"),
 ]
 State = Annotated[str | None, typer.Argument(help="US state")]
 WithBundle = Annotated[bool, typer.Option(help="bundle all the files in a zip archive")]
