@@ -190,6 +190,11 @@ The pipeline is: **prepare → configure → import → compute → export**, an
   earlier PR has merged (not before), replay only its own commits:
   `git rebase --onto main <merged-branch> <next-branch>`, then
   `git push --force-with-lease`.
+- Never commit Claude Code settings (`.claude/settings.json`, which Git
+  ignores): contributors opt in to the team's shared settings by merging
+  PeopleForBikes/ai-toolkit's `claude/settings/base.json` into their own
+  `.claude/settings.local.json` (see "Claude Code settings" in
+  `.github/CONTRIBUTING.md`).
 
 ## Committing and publishing
 
