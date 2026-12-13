@@ -115,10 +115,11 @@ The pipeline is: **prepare → configure → import → compute → export**, an
   the analysis for some cities on shared inputs, compares the exports and
   optionally times both refs (hyperfine if installed, a built-in timer
   otherwise); `clean` removes the worktrees. `run` needs `git`, `uv` and a
-  database started by a person (no Docker). Reports are rendered with Rich on a
-  terminal and printed as Markdown when piped (`--format markdown` forces it,
-  e.g. for `| mdcat`). Depends on both the library and the CLI through uv
-  workspace sources.
+  database started by a person (no Docker). It loads the repository's `.env`
+  first, without overriding exported variables, so `DATABASE_URL` needs no
+  export. Reports are rendered with Rich on a terminal and printed as Markdown
+  when piped (`--format markdown` forces it, e.g. for `| mdcat`). Depends on
+  both the library and the CLI through uv workspace sources.
 - Each member owns its tests under `packages/<member>/tests/`, mirroring the
   layout below its `src/bna/<member>/` (e.g.
   `packages/lib/tests/core/test_analysis.py`), and each is independently
@@ -171,6 +172,10 @@ The pipeline is: **prepare → configure → import → compute → export**, an
   `verb-noun`, following the existing style; one-off commands don't need one.
 - Markdown (including this file and `specs/`) is Prettier-checked; after editing
   it, run `npx prettier --write --prose-wrap always <file>`.
+- A branch for an existing GitHub issue is named
+  `issues/<issue_number>/<issue-very-short-title>`, e.g.
+  `issues/1332/city-speed-limit`. Other branches keep a prefix such as `fix/`,
+  `feature/`, `spike/` or `docs/`.
 - Always open pull requests as drafts (`gh pr create --draft`), stacked ones
   included, and never mark one ready for review. The author does that after
   reviewing the code themselves, then posts
@@ -185,6 +190,11 @@ The pipeline is: **prepare → configure → import → compute → export**, an
   earlier PR has merged (not before), replay only its own commits:
   `git rebase --onto main <merged-branch> <next-branch>`, then
   `git push --force-with-lease`.
+- Never commit Claude Code settings (`.claude/settings.json`, which Git
+  ignores): contributors opt in to the team's shared settings by merging
+  PeopleForBikes/ai-toolkit's `claude/settings/base.json` into their own
+  `.claude/settings.local.json` (see "Claude Code settings" in
+  `.github/CONTRIBUTING.md`).
 
 ## Committing and publishing
 

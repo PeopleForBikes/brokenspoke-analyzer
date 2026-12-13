@@ -2,7 +2,6 @@ name: Help request
 description: Ask for help with a problem or question.
 labels:
   - feedback/question
-type: "Question"
 body:
   - type: markdown
     attributes:

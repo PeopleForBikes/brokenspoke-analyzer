@@ -1,9 +1,10 @@
 """
 Reach, configure and inspect the database given by ``DATABASE_URL``.
 
-The bench never starts, stops, reloads or restarts the database: a person
-started it. It configures it like ``bna configure custom`` does, then records
-which of the settings written are actually in effect (see #1331).
+The bench never starts, stops or restarts the database: a person started it.
+It configures it like ``bna configure custom`` does, which reloads its
+configuration, then records which of the settings written are actually in
+effect: those that need a restart are not (see #1331).
 """
 
 import enum
@@ -18,7 +19,10 @@ from sqlalchemy.exc import (
 from bna.bench.report import Setting
 from bna.lib.database import dbcore
 
-START_HINT = "start one with `just compose-up`, then set DATABASE_URL"
+START_HINT = (
+    "start one with `just compose-up`, then set DATABASE_URL "
+    "or add it to the repository's .env file"
+)
 
 # Read what `ALTER SYSTEM` wrote, and what the server has in effect.
 SETTINGS_QUERY = """
@@ -139,9 +143,9 @@ def configure(database_url: str, cores: int, memory_mb: int) -> None:
     """
     Configure the database like ``bna configure custom`` does.
 
-    The settings are written with ``ALTER SYSTEM``; the server is neither
-    reloaded nor restarted, so some may not be in effect (see
-    ``settings_snapshot``).
+    The settings are written with ``ALTER SYSTEM`` and the configuration is
+    reloaded, but the server is not restarted, so the settings that need a
+    restart are not in effect (see ``settings_snapshot``).
 
     Parameters:
         database_url: the database URL.
