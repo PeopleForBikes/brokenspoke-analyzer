@@ -77,15 +77,15 @@ def run_main(
 def test_main_hides_the_stack_trace_below_debug(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture, flags: list[str]
 ) -> None:
-    """Ensure an error is a single log record without a trace below DEBUG."""
+    """Ensure an error is one record on stderr, without a trace, below DEBUG."""
     app = failing_app(RuntimeError("database is gone"))
     assert run_main(monkeypatch, app, *flags, "fail") == 1
     output = capsys.readouterr()
-    logged = output.out + output.err
-    assert "RuntimeError: database is gone" in logged
-    assert "Run again with -vv to see the stack trace." in logged
-    assert "Traceback" not in logged
-    assert "raise error" not in logged
+    assert "RuntimeError: database is gone" in output.err
+    assert "Run again with -vv to see the stack trace." in output.err
+    assert "Traceback" not in output.err
+    assert "raise error" not in output.err
+    assert output.out == ""
 
 
 @pytest.mark.parametrize("flags", [["-vv"], ["-vvv"]])
@@ -106,9 +106,8 @@ def test_main_prints_markup_in_the_error_literally(
     app = failing_app(FileNotFoundError("[/x] [b]y[/b]"))
     assert run_main(monkeypatch, app, "fail") == 1
     output = capsys.readouterr()
-    logged = output.out + output.err
-    assert "[/x] [b]y[/b]" in logged
-    assert "Traceback" not in logged
+    assert "[/x] [b]y[/b]" in output.err
+    assert "Traceback" not in output.err
 
 
 def test_main_names_an_error_without_message(
@@ -117,7 +116,7 @@ def test_main_names_an_error_without_message(
     """Ensure an error without a message is still named."""
     assert run_main(monkeypatch, failing_app(KeyError()), "fail") == 1
     output = capsys.readouterr()
-    assert "KeyError" in output.out + output.err
+    assert "KeyError" in output.err
 
 
 @pytest.mark.parametrize(
