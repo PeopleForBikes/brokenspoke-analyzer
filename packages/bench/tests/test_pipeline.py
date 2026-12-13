@@ -151,7 +151,7 @@ def test_usa_reads_the_folder_prepare_fills(
     ("city", "positional"),
     [
         (US, ["united states", "santa rosa", "new mexico", "3570670"]),
-        (NON_US, ["spain", "valencia", "spain", "0"]),
+        (NON_US, ["spain", "valencia", "spain", "0000000"]),
         (ACCENTS, ["united states", "cañon city", "colorado", "0811810"]),
     ],
 )
