@@ -8,7 +8,7 @@ SET
     tf_cross_lanes = NULL;
 
 -- The direction of a one-way comes from one_way_car (one_way.sql), which
--- also covers the one-way implied by a roundabout.
+-- also covers the one-way implied by a roundabout or a circular junction.
 -- Lanes are halved only on ways that one_way.sql leaves two-way and that are
 -- tagged as such (no oneway tag, or oneway=no).
 -- noqa: disable=RF05
