@@ -201,11 +201,8 @@ def create_synthetic_population(
             "geometry": cells,
             "POP20": population,
             "GEOID20": [
-                "".join(
-                    random.choice(string.ascii_lowercase)  # noqa: S311
-                    for _ in range(blockid_len)
-                )
-                for _ in range(len(cells))
+                "".join(random.choices(string.ascii_lowercase, k=blockid_len))  # noqa: S311
+                for _ in cells
             ],
         },
         crs=utils.PSEUDO_MERCATOR_CRS,
