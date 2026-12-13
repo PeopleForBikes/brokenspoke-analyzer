@@ -267,18 +267,18 @@ def set_city_speed_limit(
     if speedlimit_csv.exists():
         with speedlimit_csv.open(newline="") as f:
             rows = list(csv.DictReader(f))
+    fips = fips_code.strip()
     override = {
         "city": city,
         "state": state_abbrev.lower(),
-        "fips_code_city": fips_code,
+        "fips_code_city": fips,
         "speed": str(speed),
     }
-    fips = fips_code.strip().lstrip("0")
     # Replace the city row and drop duplicates, so the import cannot pick a stale speed.
     kept: list[dict[str, str]] = []
     replaced = False
     for row in rows:
-        if row["fips_code_city"].strip().lstrip("0") != fips:
+        if row["fips_code_city"].strip() != fips:
             kept.append(row)
         elif not replaced:
             kept.append(override)
