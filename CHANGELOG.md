@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning].
 - Fix bug in identifying one-way contraflow and two-way cycle tracks. [#1107]
 - `configure` reloads the database configuration, so that the settings it writes
   take effect, and warns about the ones that need a restart. [#1357]
+- Fixed `prepare` ignoring `--city-speed-limit` for US cities. [#1375]
 
 [#1163]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306
@@ -37,6 +38,7 @@ and this project adheres to [Semantic Versioning].
 [#1355]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1355
 [#1357]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1357
 [#1107]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1107
+[#1375]: https://github.com/PeopleForBikes/brokenspoke-analyzer/issues/1375
 
 ## [3.3.0] - 2026-10-29
 
