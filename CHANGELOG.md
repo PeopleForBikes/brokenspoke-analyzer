@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning].
 ### Added
 
 - `import all` and `import osm` gained the `--city-speed-limit` option of
-  `prepare` and `run`. [#1332]
+  `prepare` and `run`. [#1360]
 
 ### Changed
 
@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning].
   for a non-US city (30 mph by default), as `run` does. They used to store none.
   [#1360]
 - `--city-speed-limit` refuses values below 1: `prepare` replaced 0 with 30
-  while the import stored 0. [#1332]
+  while the import stored 0. [#1360]
 - Fixed stress output for motorways & trunks which have protected
   infrastructure. [#1355]
 - Fix bug in identifying one-way contraflow and two-way cycle tracks. [#1107]
