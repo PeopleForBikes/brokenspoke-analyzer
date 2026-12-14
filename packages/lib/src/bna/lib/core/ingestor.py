@@ -349,17 +349,60 @@ def manage_speed_limits(
 
     # Save default values.
     logger.info("Saving speed limits into the database...")
-    query = (
-        f"INSERT INTO {RESIDENTIAL_SPEED_LIMIT_TABLE} "
-        "(state_fips_code, city_fips_code, state_speed,city_speed) "
-        f"VALUES ({state_fips}, {city_fips}, {state_default_speed_limit or 'NULL'}, "
-        f"{city_default_speed_limit or 'NULL'});"
+    save_speed_limits(
+        engine,
+        state_fips,
+        city_fips,
+        state_default_speed_limit,
+        city_default_speed_limit,
     )
-    dbcore.execute_query(engine, query)
 
     # Validate data to prevent moving forward with corrupted values.
     logger.info("Validating the speed data...")
     retrieve_default_speed_limit(engine)
+
+
+def save_speed_limits(
+    engine: Engine,
+    state_fips: str,
+    city_fips: str,
+    state_speed: int | str | None,
+    city_speed: int | str | None,
+) -> None:
+    """Save the speed limits of the city into the residential speed limit table.
+
+    The values are bound as parameters, so that the FIPS codes are stored as
+    the strings they are: written as SQL literals, ``04`` and ``0000000`` would
+    be read as the integers 4 and 0, and stored without their leading zeros.
+
+    Parameters
+    ----------
+    engine
+        Engine of the database.
+    state_fips
+        FIPS code of the state, ``00`` for a non-US city.
+    city_fips
+        FIPS code of the city, 7 digits, ``0000000`` for a non-US city.
+    state_speed
+        Default speed limit of the state, if any.
+    city_speed
+        Default speed limit of the city, if any.
+    """
+    query = text(
+        f"INSERT INTO {RESIDENTIAL_SPEED_LIMIT_TABLE} "
+        "(state_fips_code, city_fips_code, state_speed, city_speed) "
+        "VALUES (:state_fips, :city_fips, :state_speed, :city_speed);"
+    )
+    with engine.begin() as conn:
+        conn.execute(
+            query,
+            {
+                "state_fips": state_fips,
+                "city_fips": city_fips,
+                "state_speed": int(state_speed) if state_speed else None,
+                "city_speed": int(city_speed) if city_speed else None,
+            },
+        )
 
 
 def retrieve_default_speed_limit(engine: Engine) -> int:

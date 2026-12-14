@@ -6,6 +6,7 @@ import csv
 from typing import TYPE_CHECKING
 
 import pytest
+import sqlalchemy
 
 from bna.lib.core import (
     analysis,
@@ -57,3 +58,61 @@ def test_retrieve_city_speed_limit_finds_the_prepared_non_us_speed(
     )
     ingestor.retrieve_city_speed_limit(None, "0000000")  # ty: ignore[invalid-argument-type]
     assert f"fips_code_city = '{row['fips_code_city']}'" in queries[0]
+
+
+@pytest.mark.parametrize(
+    ("state_fips", "city_fips", "state_speed", "city_speed", "expected"),
+    [
+        pytest.param(
+            "04",
+            "0423620",
+            "25",
+            None,
+            ("04", "0423620", 25, None),
+            id="US city with leading zeros",
+        ),
+        pytest.param(
+            "35",
+            "3570670",
+            "30",
+            25,
+            ("35", "3570670", 30, 25),
+            id="US city",
+        ),
+        pytest.param(
+            "00",
+            "0000000",
+            None,
+            "30",
+            ("00", "0000000", None, 30),
+            id="non-US city",
+        ),
+    ],
+)
+def test_save_speed_limits_keeps_the_leading_zeros(
+    state_fips: str,
+    city_fips: str,
+    state_speed: str | None,
+    city_speed: int | str | None,
+    expected: tuple[str, str, int | None, int | None],
+) -> None:
+    """Ensure the FIPS codes are stored as given, leading zeros included.
+
+    SQLite gives the ``char`` columns a text affinity, so an unquoted ``04`` is
+    stored as ``'4'``, as PostgreSQL does.
+    """
+    engine = sqlalchemy.create_engine("sqlite://")
+    with engine.begin() as conn:
+        conn.execute(
+            sqlalchemy.text(
+                f"CREATE TABLE {ingestor.RESIDENTIAL_SPEED_LIMIT_TABLE} ("
+                "state_fips_code char(2), city_fips_code char(7), "
+                "state_speed smallint, city_speed smallint);"
+            )
+        )
+    ingestor.save_speed_limits(engine, state_fips, city_fips, state_speed, city_speed)
+    with engine.connect() as conn:
+        rows = conn.execute(
+            sqlalchemy.text(f"SELECT * FROM {ingestor.RESIDENTIAL_SPEED_LIMIT_TABLE};")
+        ).all()
+    assert [tuple(row) for row in rows] == [expected]
