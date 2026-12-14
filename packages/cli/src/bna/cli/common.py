@@ -1,6 +1,7 @@
 """Defines the values shared amongst the CLI modules."""
 
 import pathlib
+import re
 from datetime import (
     UTC,
     datetime,
@@ -35,6 +36,43 @@ DEFAULT_DOCKER_IMAGE = "azavea/pfb-network-connectivity:0.19.0"
 DEFAULT_EXPORT_DIR = pathlib.Path("./results").resolve()
 DEFAULT_LODES_YEAR = 2022
 DEFAULT_WORLDPOP_YEAR: int = datetime.now(tz=UTC).year
+
+
+def normalize_fips_code(value: str) -> str:
+    """Left-pad a FIPS code with zeros to 7 digits.
+
+    Non-US cities use ``0000000``, so a code given as ``0`` must reach the
+    library in that same form.
+
+    Parameters
+    ----------
+    value
+        FIPS code given on the command line.
+
+    Returns
+    -------
+    str
+        The FIPS code, left-padded with zeros to 7 digits.
+
+    Raises
+    ------
+    typer.BadParameter
+        If the code is empty, contains a character other than ``0-9``, or is
+        longer than 7 digits.
+
+    Examples
+    --------
+    >>> normalize_fips_code("0")
+    '0000000'
+    >>> normalize_fips_code("123456")
+    '0123456'
+    >>> normalize_fips_code("3570670")
+    '3570670'
+    """
+    if not re.fullmatch(r"[0-9]{1,7}", value):
+        raise typer.BadParameter(f"FIPS code must be at most 7 digits, got {value!r}")
+    return value.zfill(7)
+
 
 # Default Typer Arguments/Options.
 BlockPopulation = Annotated[
@@ -102,7 +140,10 @@ export_dir_kwargs: ExportDirKwargs = {
 }
 ExportDirArg = Annotated[pathlib.Path, typer.Argument(**export_dir_kwargs)]
 ExportDirOpt = Annotated[pathlib.Path, typer.Option(**export_dir_kwargs)]
-FIPSCode = Annotated[str, typer.Argument(help="US city FIPS code")]
+FIPSCode = Annotated[
+    str,
+    typer.Argument(help="US city FIPS code", callback=normalize_fips_code),
+]
 LODESYear = Annotated[
     int | None,
     typer.Option(help="year to use to retrieve US job data"),
