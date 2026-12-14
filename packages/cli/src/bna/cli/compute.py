@@ -54,9 +54,7 @@ def compute_cmd(
     boundary_file = data_dir / f"{slug}.shp"
 
     # Prepare compute params.
-    state_default_speed, city_default_speed = ingestor.retrieve_default_speed_limits(
-        engine,
-    )
+    city_default_speed = ingestor.retrieve_default_speed_limit(engine)
 
     # Only some US states have job data.
     _, _, import_jobs = analysis.derive_state_info(region)
@@ -76,6 +74,5 @@ def compute_cmd(
             import_jobs=import_jobs,
             output_srid=output_srid,
             sql_script_dir=sql_script_dir,
-            state_default_speed=state_default_speed,
         )
         console.log(f"Analysis for {slug} complete.")

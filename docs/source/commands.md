@@ -292,6 +292,13 @@ bna import all "united states" "santa rosa" "new mexico" 3570670 --data-dir data
 
     Defaults to 2680.
 
+- `--city-speed-limit` _city-speed-limit_
+  - Override the default city speed limit (in mph), at least 1.
+
+    Defaults to the speed limit of the prepared data: the one `prepare` set for
+    a non-US city (30 unless `prepare` was given `--city-speed-limit`), or the
+    city and state speed limit data for a US city.
+
 - `--data-dir` _data-dir_
   - Directory where the files to import are located.
 
@@ -349,6 +356,13 @@ bna import osm [OPTIONS] COUNTRY CITY [REGION] [FIPS_CODE]
 ```
 
 #### options
+
+- `--city-speed-limit` _city-speed-limit_
+  - Override the default city speed limit (in mph), at least 1.
+
+    Defaults to the speed limit of the prepared data: the one `prepare` set for
+    a non-US city (30 unless `prepare` was given `--city-speed-limit`), or the
+    city and state speed limit data for a US city.
 
 - `--data-dir` _data-dir_
   - Directory where the files to import are located.
