@@ -21,6 +21,26 @@ the same parameters accross the board.
   This is useful when used in an ephemeral environment where there is no real
   benefit of caching the downloads.
 
+## Shell completion
+
+`bna` can complete its commands and options in Bash, Zsh, Fish and PowerShell.
+Install the completion for the current shell, then open a new terminal:
+
+```bash
+bna --install-completion
+```
+
+To review the script or to install it somewhere else, print it instead with
+`bna --show-completion`.
+
+The completion script runs `bna` each time you press Tab, so `bna` must be on
+your `PATH`. Typing `uv run bna` alone does not complete anything: either
+activate the virtual environment of the repository
+(`source .venv/bin/activate`), or install `bna` as a tool by running
+`uv tool install ./packages/cli` from the root of the repository.
+
+`bna-cache-warmer`, `bna-batch` and `bna-bench` accept the same two options.
+
 ## Configure
 
 Configure a database for an analysis.
