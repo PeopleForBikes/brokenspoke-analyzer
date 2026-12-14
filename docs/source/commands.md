@@ -39,7 +39,7 @@ activate the virtual environment of the repository
 (`source .venv/bin/activate`), or install `bna` as a tool by running
 `uv tool install ./packages/cli` from the root of the repository.
 
-`bna-cache-warmer`, `bna-batch` and `bna-bench` accept the same two options.
+`bna-cache-warmer` and `bna-bench` accept the same two options.
 
 ## Configure
 
