@@ -255,3 +255,70 @@ def test_import_all_rejects_an_invalid_fips_code(
     assert result.exit_code == 2, result.output
     assert "FIPS code must be at most 7 digits" in result.output
     assert not all_wrapper_calls
+
+
+@pytest.fixture
+def osm_wrapper_calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """Record the calls to ``ingestor.osm_wrapper`` instead of importing."""
+    calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(ingestor, "osm_wrapper", lambda **kwargs: calls.append(kwargs))
+    return calls
+
+
+@pytest.mark.parametrize("command", ["all", "osm"])
+def test_import_resets_the_fips_code_of_a_non_us_city(
+    tmp_path: pathlib.Path,
+    all_wrapper_calls: list[dict[str, Any]],
+    osm_wrapper_calls: list[dict[str, Any]],
+    command: str,
+) -> None:
+    """Ensure a non-US city reaches the library as ``0000000``, whatever its code."""
+    result = runner.invoke(
+        root.app,
+        [
+            "import",
+            command,
+            "--data-dir",
+            str(tmp_path),
+            "australia",
+            "orange",
+            "australia",
+            "1",
+        ],
+        env={"DATABASE_URL": DATABASE_URL},
+    )
+    assert result.exit_code == 0, result.output
+    calls = all_wrapper_calls + osm_wrapper_calls
+    assert [call["fips_code"] for call in calls] == ["0000000"]
+
+
+@pytest.mark.parametrize("command", ["all", "osm"])
+@pytest.mark.parametrize("fips_code", [[], ["0"]], ids=["no code", "0"])
+def test_import_requires_the_fips_code_of_a_us_city(
+    tmp_path: pathlib.Path,
+    all_wrapper_calls: list[dict[str, Any]],
+    osm_wrapper_calls: list[dict[str, Any]],
+    command: str,
+    fips_code: list[str],
+) -> None:
+    """Ensure a US city cannot be imported without its own FIPS code."""
+    result = runner.invoke(
+        root.app,
+        [
+            "import",
+            command,
+            "--data-dir",
+            str(tmp_path),
+            "usa",
+            "santa rosa",
+            "new mexico",
+            *fips_code,
+        ],
+        env={"DATABASE_URL": DATABASE_URL},
+    )
+    assert isinstance(result.exception, ValueError), result.output
+    assert str(result.exception) == (
+        "`state` and `fips_code` are required for US cities"
+    )
+    assert not all_wrapper_calls
+    assert not osm_wrapper_calls

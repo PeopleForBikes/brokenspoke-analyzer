@@ -27,9 +27,7 @@ def all_(
     city_speed_limit: common.SpeedLimit = None,
 ) -> None:
     """Import all files into database."""
-    # Make MyPy happy.
-    if not fips_code:
-        raise ValueError("`fips_code` must be set")
+    fips_code = common.resolve_fips_code(country, region, fips_code)
 
     # Set the region as the country if it was not provided.
     if not region:
@@ -106,8 +104,7 @@ def osm(
     # Make mypy happy.
     if not region:
         raise ValueError("`region` must be set")
-    if not fips_code:
-        raise ValueError("`fips_code` must be set")
+    fips_code = common.resolve_fips_code(country, region, fips_code)
 
     ingestor.osm_wrapper(
         city=city,
