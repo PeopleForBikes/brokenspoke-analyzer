@@ -41,3 +41,37 @@ def test_subcommand_help_runs_the_root_callback() -> None:
     """
     result = runner.invoke(root.app, ["cache", "--help"])
     assert result.exit_code == 0, result.output
+
+
+def test_completion_lists_the_matching_subcommands() -> None:
+    """Ensure the shell completion offers the subcommands matching a prefix.
+
+    The completion scripts that ``--install-completion`` installs call ``bna``
+    with these environment variables on every <TAB>.
+    """
+    result = runner.invoke(
+        root.app,
+        [],
+        prog_name="bna",
+        env={"_BNA_COMPLETE": "complete_zsh", "_TYPER_COMPLETE_ARGS": "bna ru"},
+    )
+    assert result.exit_code == 0, result.output
+    assert '"run":"Run a full analysis."' in result.output
+    assert '"run-with":"Run an analysis in different ways."' in result.output
+    assert "configure" not in result.output
+
+
+def test_completion_reaches_the_nested_commands() -> None:
+    """Ensure the shell completion offers the commands of a sub-application."""
+    result = runner.invoke(
+        root.app,
+        [],
+        prog_name="bna",
+        env={
+            "_BNA_COMPLETE": "complete_bash",
+            "COMP_WORDS": "bna run-with ",
+            "COMP_CWORD": "2",
+        },
+    )
+    assert result.exit_code == 0, result.output
+    assert result.output.split() == ["compose"]
