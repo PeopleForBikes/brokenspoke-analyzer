@@ -205,3 +205,53 @@ def test_import_rejects_a_city_speed_limit_below_one(
     )
     assert result.exit_code == 2, result.output
     assert not all_wrapper_calls
+
+
+def test_import_all_pads_the_fips_code_of_a_non_us_city(
+    tmp_path: pathlib.Path,
+    all_wrapper_calls: list[dict[str, Any]],
+) -> None:
+    """Ensure ``0`` reaches the library as the non-US FIPS code ``0000000``."""
+    result = runner.invoke(
+        root.app,
+        [
+            "import",
+            "all",
+            "--data-dir",
+            str(tmp_path),
+            "australia",
+            "orange",
+            "australia",
+            "0",
+        ],
+        env={"DATABASE_URL": DATABASE_URL},
+    )
+    assert result.exit_code == 0, result.output
+    assert [call["fips_code"] for call in all_wrapper_calls] == ["0000000"]
+
+
+@pytest.mark.parametrize("fips_code", ["", "12a4", "-1", "12345678"])
+def test_import_all_rejects_an_invalid_fips_code(
+    tmp_path: pathlib.Path,
+    all_wrapper_calls: list[dict[str, Any]],
+    fips_code: str,
+) -> None:
+    """Ensure a FIPS code that is not 1 to 7 digits is refused before importing."""
+    result = runner.invoke(
+        root.app,
+        [
+            "import",
+            "all",
+            "--data-dir",
+            str(tmp_path),
+            "--",
+            "usa",
+            "santa rosa",
+            "new mexico",
+            fips_code,
+        ],
+        env={"DATABASE_URL": DATABASE_URL},
+    )
+    assert result.exit_code == 2, result.output
+    assert "FIPS code must be at most 7 digits" in result.output
+    assert not all_wrapper_calls
