@@ -535,10 +535,11 @@ databases; `main` again matched every export.
 | DeCordova, TX      |  64.64 | 15.93 |  0.00 |
 | Lowry Crossing, TX |  57.80 | 22.29 |  0.00 |
 | Bend, OR           |  35.56 | 34.57 | 34.56 |
+| Pittsburgh, PA     |  35.05 | 34.53 | 34.53 |
 
 - Cities whose blocks have low-stress roads barely change (Earlysville, Kent
-  Narrows, Bend: within 0.15 points of D2). Towns with no low-stress road go to
-  0; towns with one or two keep 3 to 6 points.
+  Narrows, Bend, Pittsburgh: within 0.15 points of D2). Towns with no low-stress
+  road go to 0; towns with one or two keep 3 to 6 points.
 - Neither rule can see inside a block. A block's low-stress road may be far from
   its people and destinations, and people may live right next to a destination
   in a block with no low-stress road, so D2b's test doesn't make trips inside a
