@@ -51,25 +51,17 @@ SELECT * FROM census_block_pairs
 WHERE min_ls_total_cost IS NOT NULL OR min_hs_total_cost IS NOT NULL;
 
 -- set low_stress
+-- A block always connects to itself. Two other blocks connect at low stress
+-- when the low-stress route is at most 25% longer than the shortest one. Two
+-- blocks sharing a low-stress road pass with a low-stress cost of 0.
 UPDATE generated.neighborhood_connected_census_blocks
 SET low_stress = TRUE
-WHERE EXISTS (
-    SELECT 1
-    FROM neighborhood_census_blocks AS source, -- noqa: RF04
-        neighborhood_census_blocks AS target -- noqa: RF04
-    WHERE
-        neighborhood_connected_census_blocks.source_blockid20 = source.geoid20
-        AND neighborhood_connected_census_blocks.target_blockid20
-        = target.geoid20
-        AND source.road_ids && target.road_ids
-)
-OR (
-    low_stress_cost IS NOT NULL
-    AND CASE
-        WHEN COALESCE(high_stress_cost, 0) = 0 THEN TRUE
-        ELSE low_stress_cost::FLOAT / high_stress_cost <= 1.25
-    END
-);
+WHERE
+    source_blockid20 = target_blockid20
+    OR (
+        low_stress_cost IS NOT NULL
+        AND low_stress_cost::FLOAT <= 1.25 * high_stress_cost
+    );
 
 -- indexes
 CREATE UNIQUE INDEX idx_neighborhood_blockpairs

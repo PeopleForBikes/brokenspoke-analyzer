@@ -144,15 +144,27 @@ UPDATE neighborhood_census_blocks
 SET road_ids = array((
     SELECT ways.road_id
     FROM neighborhood_ways AS ways
+    CROSS JOIN
+        LATERAL ST_Length(
+            ST_Intersection(
+                neighborhood_census_blocks.tmp_geom_buffer, ways.geom
+            )
+        ) AS band (band_length)
     WHERE
         ST_Intersects(neighborhood_census_blocks.tmp_geom_buffer, ways.geom)
+        -- The whole road, or enough of it, lies within the buffer.
         AND (
             ST_Contains(neighborhood_census_blocks.tmp_geom_buffer, ways.geom)
-            OR ST_Length(
-                ST_Intersection(
-                    neighborhood_census_blocks.tmp_geom_buffer, ways.geom
-                )
-            ) > :block_road_min_length
+            OR band.band_length > :block_road_min_length
+        )
+        -- And the road enters the block, or lies mostly along it: a road that
+        -- only passes the block's edge doesn't belong to the block.
+        AND (
+            ST_Length(
+                ST_Intersection(neighborhood_census_blocks.geom, ways.geom)
+            ) >= :block_road_min_inside_length
+            OR band.band_length
+            >= :block_road_min_band_share * ST_Length(ways.geom)
         )
     ORDER BY ways.road_id
 ));
