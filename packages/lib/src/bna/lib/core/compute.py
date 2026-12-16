@@ -232,6 +232,10 @@ class BlockRoad:
     buffer: int = 15
     # Minimum length road must overlap with block buffer to be associated .
     min_length: int = 30
+    # Minimum length of a road inside the block for it to count as the block's.
+    min_inside_length: int = 1
+    # Otherwise, minimum share of the road's length within the buffer.
+    min_band_share: float = 0.5
 
 
 @dataclasses.dataclass
@@ -291,6 +295,8 @@ def connectivity(  # noqa: PLR0915
     bind_params = {
         "block_road_buffer": block_road.buffer,
         "block_road_min_length": block_road.min_length,
+        "block_road_min_inside_length": block_road.min_inside_length,
+        "block_road_min_band_share": block_road.min_band_share,
         "nb_output_srid": output_srid,
     }
     dbcore.execute_sql_file(engine, sql_script, bind_params)
