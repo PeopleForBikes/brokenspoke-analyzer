@@ -184,7 +184,13 @@ from the candidate exports (§2.3). Every check returned 0 in every city:
 - The timed Bend run's candidate exports (`40f2ebb`, after the merge with
   `main`) give the same Bend numbers and pass the same checks.
 - Blocks with no road appear in no pair (property 6). Most predate this change
-  (design, "Blocks with no road").
+  (design, "Blocks with no road"). Compared with `main`'s exports, the branch
+  adds 0 in Earlysville and Kent Narrows, 1 in Bend (as the design expected) and
+  13 in Pittsburgh, and no block gains a road it lacked on `main`.
+- The low-stress search starts from a block's roads with
+  `ft_seg_stress = 1 OR tf_seg_stress = 1` (`block_verts.sql`). No way in the
+  four cities has both stresses NULL (546, 197, 20,386 and 61,278 ways), so no
+  road is left out of that start because of a missing stress.
 
 **Run time** (task 7, Bend, `5cef150` against `40f2ebb`, compute stage, built-in
 timer, 2 runs after 1 warm-up per order):

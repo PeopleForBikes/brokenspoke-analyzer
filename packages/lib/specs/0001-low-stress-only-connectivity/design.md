@@ -120,7 +120,9 @@ SET road_ids = array((
         -- D2: the road enters the block, or lies mostly along it.
         AND (
             ST_Length(
-                ST_Intersection(neighborhood_census_blocks.geom, ways.geom)
+                ST_Intersection(
+                    ST_MakeValid(neighborhood_census_blocks.geom), ways.geom
+                )
             ) >= :block_road_min_inside_length
             OR band.band_length
             >= :block_road_min_band_share * ST_Length(ways.geom)
@@ -131,6 +133,11 @@ SET road_ids = array((
 
 - Geometries are in the output SRID, a UTM zone (`bna.lib.utils.get_srid`), so
   lengths are in meters.
+- `ST_MakeValid` wraps the block polygon because it is the first overlay on the
+  raw block shape: the buffer's overlay always gets a valid polygon from
+  `ST_Buffer`, but nothing repairs block polygons, and an invalid one would make
+  `ST_Intersection` raise a GEOS error that stops the compute step. A valid
+  polygon comes back unchanged (added after review of PR #1396).
 - `ST_Intersection(block, road)` includes the parts of a road that run exactly
   on the block's outline. Such a road counts as inside, which is the intent: it
   belongs to the block.

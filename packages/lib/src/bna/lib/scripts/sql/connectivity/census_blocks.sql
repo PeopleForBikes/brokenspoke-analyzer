@@ -161,9 +161,12 @@ SET road_ids = array((
         )
         -- And the road enters the block, or lies mostly along it: a road that
         -- only passes the block's edge doesn't belong to the block.
+        -- ST_MakeValid keeps an invalid block polygon from stopping the step.
         AND (
             ST_Length(
-                ST_Intersection(neighborhood_census_blocks.geom, ways.geom)
+                ST_Intersection(
+                    ST_MakeValid(neighborhood_census_blocks.geom), ways.geom
+                )
             ) >= :block_road_min_inside_length
             OR band.band_length
             >= :block_road_min_band_share * ST_Length(ways.geom)
