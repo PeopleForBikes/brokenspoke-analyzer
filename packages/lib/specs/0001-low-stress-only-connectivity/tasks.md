@@ -66,7 +66,9 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 4.1, 4.2, 1.4_
 
 - [x] 5. Checkpoint - code complete
-  - `just ci` passes (lint, docs, tests, wheel check).
+  - `just ci` passes (lint, docs, tests, wheel check). Its recipes were run one
+    by one, the linters on tracked files only, because `just ci` also lints
+    ignored files under `results/` (`findings.md` §1.1). Each passed.
   - The diff touches only `compute.py`, the root `pyproject.toml` and the four
     SQL scripts above.
   - Commit on `issues/1353/low-stress-only-code`, which is stacked on the spec
@@ -116,7 +118,8 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
     - _Requirements: 6.6, 7.2_
 
 - [x] 9. Checkpoint - ready for review
-  - `just ci` passes again after the CHANGELOG entry.
+  - `just ci` passes again after the CHANGELOG entry, checked recipe by recipe
+    as in task 5.
   - Every check of task 6 passed, or each failure is explained in the pull
     request description.
   - The pull request is opened as a draft, stacked on #1394: against

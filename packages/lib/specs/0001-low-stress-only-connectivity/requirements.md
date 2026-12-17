@@ -46,8 +46,8 @@ it, which removes roads borrowed from across a high-stress road.
 
 - **Block**: a census block in `neighborhood_census_blocks`, identified by
   `geoid20`.
-- **Buffer band**: the area within `BlockRoad.buffer` (15 m) of a block's
-  outline, inside or outside it.
+- **Buffer band**: the block's outline buffered by `BlockRoad.buffer` (15 m):
+  the block itself plus a 15 m band around it.
 - **Block road**: a road listed in the block's `road_ids`. The list is used both
   to start a search from the block and to decide whether a search reached the
   block.

@@ -37,6 +37,29 @@ commit the code branch started from. So their reports compare `f147fa0` with
 `7c271a5`, and differ only by this change. The rule matters again once the local
 `main` moves on, as it had for the timed run (`5cef150` against `40f2ebb`).
 
+### 2.2 Run the connectivity step on a copy of a finished database
+
+The SQL has no database tests, but the step can be checked in seconds on a
+database left by an earlier analysis:
+
+1. Copy it: `CREATE DATABASE tmp_city TEMPLATE city`.
+2. In the copy, drop `neighborhood_census_blocks.reachable_blocks`, which
+   `census_blocks.sql` adds without dropping it first.
+3. Call `bna.lib.core.compute.connectivity()` on the copy, run the check queries
+   of `design.md`, then drop the copy.
+
+On the spike's databases, the connectivity step took about 1 s per city. All the
+check queries returned 0, and no block gained a road. The overall scores equal
+the spike's D2 scores (spike §5.7):
+
+| City         | Overall score | Spike's D2 |
+| ------------ | ------------: | ---------: |
+| Earlysville  |         70.32 |      70.32 |
+| Kent Narrows |         79.24 |      79.24 |
+
+This doesn't replace task 6, which compares with `main` on fresh inputs and
+covers the two control cities.
+
 ### 2.3 Check the properties on the exports when the database has moved on
 
 A `bna-bench` run leaves only the last analysed ref's tables in the database.
@@ -52,7 +75,97 @@ Each run folder keeps both refs' exports under
 `neighborhood_census_blocks.geojson` (`road_ids`) and
 `neighborhood_ways.geojson` (`ft_seg_stress`, `tf_seg_stress`). A short Python
 script over the candidate exports runs properties 1, 2, 3 and 6 for any run, at
-any time, and also gives both refs' scores and low-stress pair counts.
+any time, and also gives both refs' scores and low-stress pair counts. It
+replaces the design's check queries for these four properties, testing the same
+conditions on the exported tables:
+
+- Property 1 (no free connection): a low-stress pair of two different blocks
+  with a cost of 0 must share a low-stress road.
+- Property 2 (detour ratio): a low-stress pair of two different blocks has both
+  costs, and `low_stress_cost <= 1.25 * high_stress_cost`.
+- Property 3 (self-pairs): every pair of a block with itself is low stress.
+- Property 6 (blocks with no road): a block with empty `road_ids` is in no pair.
+
+Run it as `python check_exports.py <run folder>`; each property's `count` must
+be 0. This is the script used for §3:
+
+```python
+"""Check spec 0001's correctness properties on one bna-bench run's exports."""
+
+import csv
+import json
+import pathlib
+import sys
+
+run = pathlib.Path(sys.argv[1])
+city = next(p for p in run.iterdir() if p.is_dir())
+
+
+def truthy(v):
+    return v in ("t", "true", "True", "1")
+
+
+def num(v):
+    return None if v in ("", None) else float(v)
+
+
+def load(side):
+    d = city / side
+    ways = json.loads((d / "neighborhood_ways.geojson").read_text())["features"]
+    low = {
+        f["properties"]["road_id"]
+        for f in ways
+        if 1
+        in (f["properties"].get("ft_seg_stress"), f["properties"].get("tf_seg_stress"))
+    }
+    blocks = {
+        f["properties"]["geoid20"]: set(f["properties"]["road_ids"] or [])
+        for f in json.loads(
+            (d / "neighborhood_census_blocks.geojson").read_text()
+        )["features"]
+    }
+    pairs = list(csv.DictReader(open(d / "neighborhood_connected_census_blocks.csv")))
+    score = next(
+        r["score_normalized"]
+        for r in csv.DictReader(open(d / "neighborhood_overall_scores.csv"))
+        if r["score_id"] == "overall_score"
+    )
+    return low, blocks, pairs, score
+
+
+s, t = "source_blockid20", "target_blockid20"
+out = {"city": city.name}
+for side in ("baseline", "candidate"):
+    low, blocks, pairs, score = load(side)
+    ls = [p for p in pairs if truthy(p["low_stress"])]
+    out[side] = {"overall": score, "pairs": len(pairs), "low_stress_pairs": len(ls)}
+    if side == "candidate":
+        out["p1_free"] = [
+            (p[s], p[t])
+            for p in ls
+            if p[s] != p[t]
+            and num(p["low_stress_cost"]) == 0
+            and not (blocks[p[s]] & blocks[p[t]] & low)
+        ]
+        out["p2_detour"] = [
+            (p[s], p[t], p["low_stress_cost"], p["high_stress_cost"])
+            for p in ls
+            if p[s] != p[t]
+            and (
+                num(p["low_stress_cost"]) is None
+                or num(p["high_stress_cost"]) is None
+                or num(p["low_stress_cost"]) > 1.25 * num(p["high_stress_cost"])
+            )
+        ]
+        out["p3_self"] = [p[s] for p in pairs if p[s] == p[t] and not truthy(p["low_stress"])]
+        empty = {g for g, r in blocks.items() if not r}
+        out["p6_no_road"] = [(p[s], p[t]) for p in pairs if p[s] in empty or p[t] in empty]
+        out["empty_blocks"] = len(empty)
+for k in ("p1_free", "p2_detour", "p3_self", "p6_no_road"):
+    v = out[k]
+    out[k] = {"count": len(v), "examples": v[:5]}
+print(json.dumps(out))
+```
 
 ## 3. Results on real cities (tasks 6 and 7)
 
@@ -94,26 +207,3 @@ in an analysis of over an hour.
 import and compute took 4 h 02 min, against 1 h 16 min for `main`. Grace had to
 shut the computer down during the branch's run, so the gap measures the
 shutdown, not the change.
-
-### 2.2 Run the connectivity step on a copy of a finished database
-
-The SQL has no database tests, but the step can be checked in seconds on a
-database left by an earlier analysis:
-
-1. Copy it: `CREATE DATABASE tmp_city TEMPLATE city`.
-2. In the copy, drop `neighborhood_census_blocks.reachable_blocks`, which
-   `census_blocks.sql` adds without dropping it first.
-3. Call `bna.lib.core.compute.connectivity()` on the copy, run the check queries
-   of `design.md`, then drop the copy.
-
-On the spike's databases, the connectivity step took about 1 s per city. All the
-check queries returned 0, and no block gained a road. The overall scores equal
-the spike's D2 scores (spike §5.7):
-
-| City         | Overall score | Spike's D2 |
-| ------------ | ------------: | ---------: |
-| Earlysville  |         70.32 |      70.32 |
-| Kent Narrows |         79.24 |      79.24 |
-
-This doesn't replace task 6, which compares with `main` on fresh inputs and
-covers the two control cities.
