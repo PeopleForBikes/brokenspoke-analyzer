@@ -120,3 +120,30 @@ def test_enables_experimental_features_and_the_user_cache(
     assert result.exit_code == 0, result.output
     assert main.os.environ["BNA_EXPERIMENTAL"] == "1"
     assert main.os.environ["BNA_CACHING_STRATEGY"] == "USER_CACHE"
+
+
+def test_refuses_a_us_city_without_a_region(
+    compose: MagicMock,
+    tmp_path: pathlib.Path,
+) -> None:
+    """Ensure a US city without a state is refused, not analyzed as non-US."""
+    path = tmp_path / "cities.csv"
+    path.write_text('country,region,city,fips_code\nusa,,"santa rosa",3570670\n')
+    result = runner.invoke(app, [str(path)])
+    assert isinstance(result.exception, ValueError), result.output
+    assert str(result.exception) == (
+        "`state` and `fips_code` are required for US cities"
+    )
+    compose.assert_not_called()
+
+
+def test_pads_the_fips_code_of_a_us_city(
+    compose: MagicMock,
+    tmp_path: pathlib.Path,
+) -> None:
+    """Ensure a FIPS code read without its leading zero is padded."""
+    path = tmp_path / "cities.csv"
+    path.write_text("country,region,city,fips_code\nusa,arizona,flagstaff,423620\n")
+    result = runner.invoke(app, [str(path)])
+    assert result.exit_code == 0, result.output
+    assert compose.call_args.kwargs["fips_code"] == "0423620"
