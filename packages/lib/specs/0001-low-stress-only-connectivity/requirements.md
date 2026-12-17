@@ -191,8 +191,8 @@ planned.
 
 #### Acceptance Criteria
 
-1. The system SHALL be timed against `main` on Pittsburgh, PA with
-   `bna-bench run`, on the same inputs.
+1. The system SHALL be timed against `main` on Bend, OR with `bna-bench run`, on
+   the same inputs.
 2. WHEN the timing is done, its results SHALL be reported in the pull request
    description. No run-time limit applies.
 
