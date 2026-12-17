@@ -386,16 +386,20 @@ WHERE cardinality(b.road_ids) = 0;
   value. Any failed check is written up, with the failing pairs, before the pull
   request is opened (Requirement 6.6).
 
-**Run time** (Requirement 7): one timed `bna-bench` call on Pittsburgh, after
-the acceptance runs:
+**Run time** (Requirement 7): one timed `bna-bench` call on Bend, after the
+acceptance runs:
 
 ```bash
-uv run bna-bench run --runs 2 <branch> 'united states' pittsburgh pennsylvania 4261000
+uv run bna-bench run --runs 2 <branch> 'united states' bend oregon 4105800
 ```
 
 `--runs` must be at least 2 to time, since 1 only compares. This times the
-compute step for both refs, in both orders, after a warm-up, so it takes several
-hours on Pittsburgh. Its report goes in the pull request description.
+compute step for both refs, in both orders, after a warm-up: 12 compute runs,
+each after an untimed import. Pittsburgh was planned first, but one analysis
+takes about 75 minutes there, so the timed run would take about 15 hours (Grace,
+2026-12-16). The change only touches the connectivity step, and the spike's
+timing of that step on Pittsburgh (spike §5.10) gives the large-city figure. The
+report goes in the pull request description.
 
 ## Deployment Considerations
 

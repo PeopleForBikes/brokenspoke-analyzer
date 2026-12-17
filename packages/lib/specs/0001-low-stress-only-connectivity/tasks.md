@@ -92,12 +92,15 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
         and an explanation.
     - _Requirements: 6.6_
 
-- [ ] 7. Measure the run time on Pittsburgh (Grace, in her terminal)
-  - Run
-    `bna-bench run --runs 2 <branch> 'united states' pittsburgh pennsylvania 4261000`.
-  - Keep the Mac awake for the whole run (the spike lost a night to sleep, spike
-    §5.8), for example with `caffeinate -i`.
-  - Write down the report's timings for both refs.
+- [ ] 7. Measure the run time on Bend (Grace, in her terminal)
+  - Run `bna-bench run --runs 2 <branch> 'united states' bend oregon 4105800`,
+    with `--lodes-year 2024` so that only the downloads need a network. Bend
+    replaces Pittsburgh, where the 12 compute runs would take about 15 hours
+    (design, Testing Strategy).
+  - Keep the Mac awake and the lid open for the whole run (the spike lost a
+    night to sleep, spike §5.8), for example with `caffeinate -i`.
+  - Write down the report's timings for both refs, and quote the spike's
+    Pittsburgh connectivity timing (spike §5.10) next to them.
   - _Requirements: 7.1_
 
 - [ ] 8. Changelog and pull request
@@ -134,5 +137,5 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
   `block_verts.sql` and `connected_census_blocks.sql`. `access_trails.sql` and
   `features/paths.sql` read `neighborhood_paths.road_ids`, another table's
   column (design, Overview).
-- **Pittsburgh takes long**: the acceptance run (task 6) took about an hour per
-  ref in the spike; the timed run (task 7) analyses the city several more times.
+- **Pittsburgh takes long**: the acceptance run (task 6) takes about 75 minutes
+  per ref, so the timed run (task 7) uses Bend instead.
