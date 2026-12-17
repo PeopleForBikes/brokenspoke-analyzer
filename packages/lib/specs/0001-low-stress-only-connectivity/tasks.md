@@ -72,27 +72,30 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
   - Commit on `issues/1353/low-stress-only-code`, which is stacked on the spec
     branch `issues/1353/low-stress-only` (pull request #1394).
 
-- [ ] 6. Check on real cities (Grace, in her terminal)
-  - [ ] 6.1 Start the database and check `DATABASE_URL` points to it (the
+- [x] 6. Check on real cities (Grace, in her terminal)
+  - [x] 6.1 Start the database and check `DATABASE_URL` points to it (the
         repository's `.env` is read by `bna-bench`).
-  - [ ] 6.2 For each city, one `bna-bench run <branch> …` call with `--runs 1`
+  - [x] 6.2 For each city, one `bna-bench run <branch> …` call with `--runs 1`
         (commands in design, Testing Strategy): Earlysville, VA (5124272), Kent
         Narrows, MD (2443725), Bend, OR (4105800), Pittsburgh, PA (4261000).
         Exit code 1 (`differs`) is expected; 2 fails the check.
     - _Requirements: 6.1_
-  - [ ] 6.3 Right after each call, before the next one, run the four check
-        queries of the design against the database. Each must return 0.
+  - [x] 6.3 Right after each call, before the next one, run the four check
+        queries of the design against the database. Each must return 0. Done
+        instead on each run's candidate exports, which hold the same tables: the
+        database had been reset by then (`findings.md` §2.3).
     - _Requirements: 6.2, 6.3, 6.4, 1.4_
-  - [ ] 6.4 For Bend and Pittsburgh, compare the `overall_score` row of
+  - [x] 6.4 For Bend and Pittsburgh, compare the `overall_score` row of
         `neighborhood_overall_scores` in the baseline and candidate exports.
         They must be within 1.5 points.
     - _Requirements: 6.5_
-  - [ ] 6.5 Write down, for each city, the overall score of both refs, the
+  - [x] 6.5 Write down, for each city, the overall score of both refs, the
         number of low-stress pairs of both, and any failing check with its pairs
         and an explanation.
     - _Requirements: 6.6_
+    - Results in `findings.md` §3: every check passed.
 
-- [ ] 7. Measure the run time on Bend (Grace, in her terminal)
+- [x] 7. Measure the run time on Bend (Grace, in her terminal)
   - Run `bna-bench run --runs 2 <branch> 'united states' bend oregon 4105800`,
     with `--lodes-year 2024` so that only the downloads need a network. Bend
     replaces Pittsburgh, where the 12 compute runs would take about 15 hours
@@ -102,6 +105,7 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
   - Write down the report's timings for both refs, and quote the spike's
     Pittsburgh connectivity timing (spike §5.10) next to them.
   - _Requirements: 7.1_
+  - Results in `findings.md` §3.
 
 - [ ] 8. Changelog and pull request
   - [ ] 8.1 Add one entry under `## [Unreleased]` / `### Fixed` in

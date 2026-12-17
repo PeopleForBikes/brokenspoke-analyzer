@@ -3,8 +3,8 @@
 Everything non-obvious learned while implementing this feature. The evidence
 behind the design itself is in `spike.md`.
 
-Status: complete for tasks 1-5; the checks on real cities (task 6) and the
-timing (task 7) are still to run.
+Status: complete for tasks 1-7; the CHANGELOG entry and the pull request (tasks
+8 and 9) are still to do.
 
 ## 1. Library and tooling traps
 
@@ -31,6 +31,70 @@ the branch started from. When the branch is behind, the differences include
 
 **Caught by**: comparing the branches before handing over task 6. The code
 branch lacked `main`'s later changes to the import step (#1388, #1390).
+
+**Corrected (2026-12-17)**: the acceptance runs of task 6 were not affected.
+They ran before the merge, while the local `main` was still at `f147fa0`, the
+commit the code branch started from. So their reports compare `f147fa0` with
+`7c271a5`, and differ only by this change. The rule matters again once the local
+`main` moves on, as it had for the timed run (`5cef150` against `40f2ebb`).
+
+### 2.3 Check the properties on the exports when the database has moved on
+
+A `bna-bench` run leaves only the last analysed ref's tables in the database.
+After a timed run, or once the next city has started, the branch's tables are
+gone. Check queries run then test the wrong ref: on the morning after the timed
+Bend run, the database held `main`'s tables, and properties 1 and 2 failed
+(1,068 free connections, 3 pairs over the detour ratio). Those are `main`'s
+pairs, not the branch's.
+
+Each run folder keeps both refs' exports under
+`<run>/<city>/{baseline,candidate}/`, and they hold everything the checks need:
+`neighborhood_connected_census_blocks.csv` (the pairs),
+`neighborhood_census_blocks.geojson` (`road_ids`) and
+`neighborhood_ways.geojson` (`ft_seg_stress`, `tf_seg_stress`). A short Python
+script over the candidate exports runs properties 1, 2, 3 and 6 for any run, at
+any time, and also gives both refs' scores and low-stress pair counts.
+
+## 3. Results on real cities (tasks 6 and 7)
+
+`bna-bench run --runs 1`, `f147fa0` against `7c271a5`, on fresh inputs, checked
+from the candidate exports (§2.3). Every check returned 0 in every city:
+
+| City         | Overall `main` → branch | Low-stress pairs `main` → branch | Pairs `main` → branch | Blocks with no road |
+| ------------ | ----------------------: | -------------------------------: | --------------------: | ------------------: |
+| Earlysville  |  95.63 → 70.32 (−25.31) |                          17 → 13 |               25 → 25 |                   0 |
+| Kent Narrows |  97.42 → 79.24 (−18.18) |                         119 → 76 |             159 → 159 |                   2 |
+| Bend         |   35.56 → 34.57 (−0.99) |                105,116 → 103,768 |     532,492 → 531,163 |                  72 |
+| Pittsburgh   |   35.05 → 34.53 (−0.52) |                791,889 → 774,897 | 4,824,368 → 4,764,054 |                  47 |
+
+- The two control cities move by less than 1.5 points (Requirement 6.5). All
+  four results equal the spike's D2 numbers (spike §5.7, §5.8, §5.10).
+- The timed Bend run's candidate exports (`40f2ebb`, after the merge with
+  `main`) give the same Bend numbers and pass the same checks.
+- Blocks with no road appear in no pair (property 6). Most predate this change
+  (design, "Blocks with no road").
+
+**Run time** (task 7, Bend, `5cef150` against `40f2ebb`, compute stage, built-in
+timer, 2 runs after 1 warm-up per order):
+
+| Order | `main`          | Branch          | Change |
+| ----- | --------------- | --------------- | -----: |
+| A-B   | 275.33 ± 0.08 s | 275.42 ± 0.70 s |  +0.0% |
+| B-A   | 277.98 ± 3.46 s | 275.82 ± 1.65 s |  −0.8% |
+
+No measurable difference on Bend. On Pittsburgh, the spike timed D2's
+connectivity step at 1,595 s (spike §5.10), but not `main`'s.
+
+The only step that does more work is the new road rule in `census_blocks.sql`:
+the other changes leave the searches with fewer starting roads. Run twice on a
+copy of the spike's Pittsburgh database, `main`'s script took 5 s and 3 s, and
+the branch's 6 s and 5 s (157,835 block roads → 156,504). That's a few seconds
+in an analysis of over an hour.
+
+**Pittsburgh's acceptance run is not a timing.** In its logs, the branch's
+import and compute took 4 h 02 min, against 1 h 16 min for `main`. Grace had to
+shut the computer down during the branch's run, so the gap measures the
+shutdown, not the change.
 
 ### 2.2 Run the connectivity step on a copy of a finished database
 
