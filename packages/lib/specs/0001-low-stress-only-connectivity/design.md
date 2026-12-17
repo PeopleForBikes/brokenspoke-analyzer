@@ -403,7 +403,8 @@ hours on Pittsburgh. Its report goes in the pull request description.
 - Scores drop, sharply in small towns whose roads are almost all high stress
   (spike §5.9: 21 to 53 points). The next City Ratings batch carries the change;
   explaining it outside the CHANGELOG is out of scope.
-- The pull request is a draft and targets `main`.
+- The pull request is a draft, stacked on the spec's pull request (#1394). It
+  targets `main` once #1394 has merged.
 
 ## Dependencies
 

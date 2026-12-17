@@ -13,22 +13,22 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
 
 ## Tasks
 
-- [ ] 1. Settings for the road rule
-  - [ ] 1.1 Add `min_inside_length: int = 1` and `min_band_share: float = 0.5`
+- [x] 1. Settings for the road rule
+  - [x] 1.1 Add `min_inside_length: int = 1` and `min_band_share: float = 0.5`
         to `BlockRoad` in `packages/lib/src/bna/lib/core/compute.py`, each with
         a one-line comment, after `min_length`.
     - _Requirements: 5.1_
-  - [ ] 1.2 In `connectivity()` (same file), pass `block_road_min_inside_length`
+  - [x] 1.2 In `connectivity()` (same file), pass `block_road_min_inside_length`
         and `block_road_min_band_share` in the bind parameters of
         `census_blocks.sql`.
     - _Requirements: 5.2_
-  - [ ] 1.3 Add the two lint placeholders `block_road_min_inside_length = 1` and
+  - [x] 1.3 Add the two lint placeholders `block_road_min_inside_length = 1` and
         `block_road_min_band_share = 0.5` to
         `[tool.sqlfluff.templater.placeholder]` in the root `pyproject.toml`,
         next to `block_road_min_length`.
     - _Requirements: 5.3_
 
-- [ ] 2. Block roads in `census_blocks.sql`
+- [x] 2. Block roads in `census_blocks.sql`
   - Rewrite the `UPDATE … SET road_ids` of the "add road_ids" section as in
     design C2: the length within the buffer computed once in a `LATERAL`
     subquery, today's conditions kept, and D2's condition added (at least
@@ -39,23 +39,23 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
   - Run `just lint-sql`.
   - _Requirements: 1.1, 1.2, 1.3, 1.4_
 
-- [ ] 3. Start the low-stress search from low-stress roads only
-  - [ ] 3.1 In `block_verts.sql`, add the column
+- [x] 3. Start the low-stress search from low-stress roads only
+  - [x] 3.1 In `block_verts.sql`, add the column
         `COALESCE(w.ft_seg_stress = 1 OR w.tf_seg_stress = 1, FALSE) AS low_stress`
         and describe it in the header comment. Leave the joins and the boundary
         filter unchanged.
     - _Requirements: 2.1, 2.4_
-  - [ ] 3.2 In `reachable_roads_low_stress_calc.sql`, restrict the super-source
+  - [x] 3.2 In `reachable_roads_low_stress_calc.sql`, restrict the super-source
         rows to `WHERE low_stress AND geoid20 = …` (design C4). Add a comment
         saying that the search starts only from the block's low-stress roads.
     - _Requirements: 2.1, 2.2_
-  - [ ] 3.3 Leave `reachable_roads_high_stress_calc.sql` unchanged; check that
+  - [x] 3.3 Leave `reachable_roads_high_stress_calc.sql` unchanged; check that
         the new `low_stress` column doesn't affect it (it selects `vert_id` by
         name).
     - _Requirements: 2.3, 1.3_
-  - [ ] 3.4 Run `just lint-sql`.
+  - [x] 3.4 Run `just lint-sql`.
 
-- [ ] 4. Low-stress flag in `connected_census_blocks.sql`
+- [x] 4. Low-stress flag in `connected_census_blocks.sql`
   - Replace the whole `WHERE` of the "set low_stress" `UPDATE` with the
     self-pair test or the detour ratio (design C5). This removes the shared-road
     shortcut and the zero-cost rule.
@@ -65,11 +65,12 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
   - Run `just lint-sql`.
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 4.1, 4.2, 1.4_
 
-- [ ] 5. Checkpoint - code complete
+- [x] 5. Checkpoint - code complete
   - `just ci` passes (lint, docs, tests, wheel check).
   - The diff touches only `compute.py`, the root `pyproject.toml` and the four
     SQL scripts above.
-  - Commit on `issues/1353/low-stress-only`.
+  - Commit on `issues/1353/low-stress-only-code`, which is stacked on the spec
+    branch `issues/1353/low-stress-only` (pull request #1394).
 
 - [ ] 6. Check on real cities (Grace, in her terminal)
   - [ ] 6.1 Start the database and check `DATABASE_URL` points to it (the
@@ -111,10 +112,14 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
   - `just ci` passes again after the CHANGELOG entry.
   - Every check of task 6 passed, or each failure is explained in the pull
     request description.
-  - The pull request is opened as a draft against `main`.
+  - The pull request is opened as a draft, stacked on #1394: against
+    `issues/1353/low-stress-only`, or against `main` once #1394 has merged.
 
 ## Notes
 
+- **Branch to check**: `<branch>` in tasks 6 and 7 is
+  `issues/1353/low-stress-only-code`. It must contain the current `main`, or the
+  comparison also shows `main`'s other changes (`findings.md` §2.1).
 - **Order of the checks**: with one city and `--runs 1`, `bna-bench` analyses
   the baseline, then the candidate
   (`packages/bench/src/bna/bench/runner.py:221`), so the database holds the
