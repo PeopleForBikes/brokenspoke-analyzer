@@ -107,15 +107,15 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
   - _Requirements: 7.1_
   - Results in `findings.md` §3.
 
-- [ ] 8. Changelog and pull request
-  - [ ] 8.1 Add one entry under `## [Unreleased]` / `### Fixed` in
+- [x] 8. Changelog and pull request
+  - [x] 8.1 Add one entry under `## [Unreleased]` / `### Fixed` in
         `CHANGELOG.md` (design C6), with the pull request number once known.
     - _Requirements: 8.1_
-  - [ ] 8.2 Write the pull request description with the results of tasks 6.5 and
+  - [x] 8.2 Write the pull request description with the results of tasks 6.5 and
         7, and say that small towns' scores drop (spike §5.9).
     - _Requirements: 6.6, 7.2_
 
-- [ ] 9. Checkpoint - ready for review
+- [x] 9. Checkpoint - ready for review
   - `just ci` passes again after the CHANGELOG entry.
   - Every check of task 6 passed, or each failure is explained in the pull
     request description.

@@ -3,8 +3,7 @@
 Everything non-obvious learned while implementing this feature. The evidence
 behind the design itself is in `spike.md`.
 
-Status: complete for tasks 1-7; the CHANGELOG entry and the pull request (tasks
-8 and 9) are still to do.
+Status: complete for tasks 1-9 (pull request #1396).
 
 ## 1. Library and tooling traps
 
