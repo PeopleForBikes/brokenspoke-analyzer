@@ -121,7 +121,10 @@ SET road_ids = array((
         AND (
             ST_Length(
                 ST_Intersection(
-                    ST_MakeValid(neighborhood_census_blocks.geom), ways.geom
+                    ST_CollectionExtract(
+                        ST_MakeValid(neighborhood_census_blocks.geom), 3
+                    ),
+                    ways.geom
                 )
             ) >= :block_road_min_inside_length
             OR band.band_length
@@ -136,8 +139,12 @@ SET road_ids = array((
 - `ST_MakeValid` wraps the block polygon because it is the first overlay on the
   raw block shape: the buffer's overlay always gets a valid polygon from
   `ST_Buffer`, but nothing repairs block polygons, and an invalid one would make
-  `ST_Intersection` raise a GEOS error that stops the compute step. A valid
-  polygon comes back unchanged (added after review of PR #1396).
+  `ST_Intersection` raise a GEOS error that stops the compute step.
+  `ST_CollectionExtract(…, 3)` keeps only the polygon parts of the result:
+  `ST_MakeValid` keeps a part that collapsed to zero width (a spike) as a line,
+  and a road lying on it would count as inside the block (8 m for an 8 m spike,
+  tested on PostGIS 3.6 with GEOS 3.13.1). A valid polygon comes back unchanged
+  (both added after review of PR #1396).
 - `ST_Intersection(block, road)` includes the parts of a road that run exactly
   on the block's outline. Such a road counts as inside, which is the intent: it
   belongs to the block.
