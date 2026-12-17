@@ -4,10 +4,12 @@
 -- code to be run on table that has
 -- been imported directly from US Census
 -- blkpophu file
--- :nb_output_srid psql, :block_road_buffer, and :block_road_min_length vars
+-- :nb_output_srid, :block_road_buffer, :block_road_min_length,
+-- :block_road_min_inside_length and :block_road_min_band_share psql vars
 -- must be set before running this script,
 --      e.g. psql -v nb_output_srid=2163 -v block_road_buffer=15
---                -v block_road_min_length=30 -f census_blocks.sql
+--                -v block_road_min_length=30 -v block_road_min_inside_length=1
+--                -v block_road_min_band_share=0.5 -f census_blocks.sql
 ----------------------------------------
 
 ALTER TABLE neighborhood_census_blocks DROP COLUMN IF EXISTS road_ids; -- noqa: disable=LT05
