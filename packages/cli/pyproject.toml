@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.scripts]
-bna = "bna.cli.root:app"
+bna = "bna.cli.root:main"
 
 [tool.uv.sources]
 bna-lib = { workspace = true }

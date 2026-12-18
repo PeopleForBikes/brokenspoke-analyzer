@@ -63,7 +63,7 @@ def recorder(mocker: MockerFixture) -> Recorder:
     ) -> int:
         assert isinstance(args, list)
         state.calls.append(Call(args=list(args), cwd=cwd, log=log, env=env))
-        return 7 if args[1:3] == state.fail_on else 0
+        return 7 if args[2:4] == state.fail_on else 0
 
     mocker.patch.object(process, "run", side_effect=fake_run)
     return state
@@ -107,6 +107,7 @@ def test_prepare_us_city(tmp_path: pathlib.Path, recorder: Recorder) -> None:
     assert pipeline.prepare(bna_of(tmp_path, "base"), US, data_dir, opts, log) == 0
     [call] = recorder.calls
     assert call.args[1:] == [
+        "-vv",
         "prepare",
         "--data-dir",
         str(data_dir),
@@ -143,8 +144,8 @@ def test_usa_reads_the_folder_prepare_fills(
     assert city == US
     analyse(tmp_path, "base", city, options(tmp_path))
     imports = recorder.calls[1].args
-    assert imports[4].endswith("/santa-rosa-new-mexico-united-states")
-    assert imports[5] == "united states"
+    assert imports[5].endswith("/santa-rosa-new-mexico-united-states")
+    assert imports[6] == "united states"
 
 
 @pytest.mark.parametrize(
@@ -164,10 +165,10 @@ def test_analyse_commands(
     inputs = str(tmp_path / "run" / city.slug / "data" / city.slug)
     export_dir = tmp_path / "run" / city.slug / "base"
     assert [c.args for c in recorder.calls] == [
-        [bna, "configure", "reset"],
-        [bna, "import", "all", "--data-dir", inputs, *positional],
-        [bna, "compute", "--data-dir", inputs, *positional[:3]],
-        [bna, "export", "local-custom", str(export_dir)],
+        [bna, "-vv", "configure", "reset"],
+        [bna, "-vv", "import", "all", "--data-dir", inputs, *positional],
+        [bna, "-vv", "compute", "--data-dir", inputs, *positional[:3]],
+        [bna, "-vv", "export", "local-custom", str(export_dir)],
     ]
     assert export_dir.is_dir()
     for call in recorder.calls:
@@ -183,9 +184,9 @@ def test_options_reach_the_right_stages(
     """Ensure the LODES year goes to import, and the parts to compute only."""
     opts = options(tmp_path, lodes_year=2019, with_parts=("features", "stress"))
     analyse(tmp_path, "base", US, opts)
-    by_stage = {c.args[1]: c.args for c in recorder.calls}
-    assert by_stage["import"][5:7] == ["--lodes-year", "2019"]
-    assert by_stage["compute"][4:8] == [
+    by_stage = {c.args[2]: c.args for c in recorder.calls}
+    assert by_stage["import"][6:8] == ["--lodes-year", "2019"]
+    assert by_stage["compute"][5:9] == [
         "--with-parts",
         "features",
         "--with-parts",

@@ -8,7 +8,9 @@ from typing import Annotated
 
 import typer
 from loguru import logger
+from rich.console import Console
 from rich.logging import RichHandler
+from rich.markup import escape
 
 from bna.cli import (
     cache,
@@ -24,11 +26,12 @@ from bna.cli import (
 # Create the CLI app.
 app = typer.Typer()
 verbose = False
+log_level = logging.WARNING
 
 
 def _verbose_callback(value: int) -> None:
     """Configure the logger."""
-    global verbose  # noqa: PLW0603
+    global verbose, log_level  # noqa: PLW0603
     # Remove any predefined logger.
     logger.remove()
 
@@ -40,9 +43,10 @@ def _verbose_callback(value: int) -> None:
     initial_log_level = logging.WARNING
     log_level = max(initial_log_level - value * 10, 0)
 
-    # Add the logger.
+    # Add the logger, on stderr so that logs never mix with a command's output.
     logger.add(
         RichHandler(
+            console=Console(stderr=True),
             markup=True,
             rich_tracebacks=True,
             tracebacks_show_locals=True,
@@ -107,3 +111,28 @@ app.add_typer(run_with.app, name="run-with", help="Run an analysis in different 
 
 # Make shared options accessible to appropriate subcommands.
 run_with.verbose = verbose  # ty:ignore[invalid-assignment]
+
+
+def main() -> None:
+    """
+    Run ``bna``, showing the stack trace of an error only when debugging.
+
+    Below the DEBUG log level (fewer than two ``-v`` flags), an unexpected
+    exception is logged on stderr as a single error, with a hint to rerun with
+    ``-vv``, and the command exits with 1. At DEBUG or TRACE, the exception propagates
+    and Typer prints its full stack trace, exiting with 1 as well.
+
+    Raises
+    ------
+    SystemExit
+        When the command ends, with its exit code, or with 1 after an error.
+    """
+    try:
+        app()
+    except Exception as e:
+        if log_level <= logging.DEBUG:
+            raise
+        message = escape(str(e))
+        error = f"{type(e).__name__}: {message}" if message else type(e).__name__
+        logger.error(f"{error}\nRun again with -vv to see the stack trace.")
+        raise SystemExit(1) from None
