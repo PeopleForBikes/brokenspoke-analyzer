@@ -27,7 +27,7 @@ from bna.lib.core import (
 from bna.lib.database import dbcore
 
 app = typer.Typer()
-verbose = False
+verbose: bool = False
 
 
 @app.command()
