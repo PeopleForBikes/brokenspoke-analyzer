@@ -20,7 +20,7 @@ from bna.cli import (
 )
 
 # Create the CLI app.
-app = typer.Typer(help="Run a BNA analysis.")
+app = typer.Typer(no_args_is_help=True, help="Run a BNA analysis.")
 verbose = False
 
 
