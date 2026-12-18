@@ -51,6 +51,7 @@ async def test_session_has_no_total_timeout() -> None:
         timeout = session.timeout
 
     assert timeout.total is None
+    assert timeout.connect == 120
     assert timeout.sock_connect == 30
     assert timeout.sock_read == 60
 
@@ -117,3 +118,62 @@ async def test_stalled_read_times_out(
     ):
         with pytest.raises(aiohttp.SocketTimeoutError):
             await response.read()
+
+
+@pytest_asyncio.fixture
+async def silent_proxy_url() -> AsyncIterator[str]:
+    """
+    Serve a proxy that accepts connections but never answers.
+
+    Skips the test where direct connections to the local server are not
+    permitted, such as in the nono sandbox.
+
+    Yields:
+        The URL of the silent proxy.
+    """
+    release = asyncio.Event()
+
+    async def ignore(
+        _reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+    ) -> None:
+        await release.wait()
+        writer.close()
+
+    server = await asyncio.start_server(ignore, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    try:
+        try:
+            _, writer = await asyncio.open_connection("127.0.0.1", port)
+        except PermissionError:
+            pytest.skip("direct connections to 127.0.0.1 are not permitted here")
+        writer.close()
+        await writer.wait_closed()
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        release.set()
+        server.close()
+        await server.wait_closed()
+
+
+@pytest.mark.asyncio
+async def test_silent_proxy_times_out(
+    silent_proxy_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Ensure a proxy that never answers the ``CONNECT`` request still fails.
+
+    aiohttp reads the proxy's reply without the read timeout, so only the
+    setup timeout bounds it. That timeout is shortened so the test takes a
+    fraction of a second. Without it, the request would hang until the outer
+    five-second limit fails the test.
+    """
+    monkeypatch.setattr(downloader, "DOWNLOAD_SETUP_TIMEOUT", 0.2)
+
+    async with asyncio.timeout(5), downloader.create_session() as session:
+        with pytest.raises(aiohttp.ConnectionTimeoutError):
+            await session.get(
+                "https://download.example.invalid/extract.osm.pbf",
+                proxy=silent_proxy_url,
+            )

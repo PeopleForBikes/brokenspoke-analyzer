@@ -12,6 +12,7 @@ TIGER_URL = "https://www2.census.gov/geo/tiger"
 CHUNK_SIZE = 65536
 LODES_URL = "https://lehd.ces.census.gov/data/lodes/LODES8"
 # Timeouts of every request, in seconds. See `create_session()`.
+DOWNLOAD_SETUP_TIMEOUT = 120
 DOWNLOAD_CONNECT_TIMEOUT = 30
 DOWNLOAD_READ_TIMEOUT = 60
 
@@ -31,14 +32,17 @@ def create_session() -> aiohttp.ClientSession:
 
     Each request of the session times out:
 
-    - after ``DOWNLOAD_CONNECT_TIMEOUT`` (30 s) without a connection;
+    - after ``DOWNLOAD_SETUP_TIMEOUT`` (120 s) without a ready connection,
+      which covers the DNS resolution, the proxy ``CONNECT`` handshake and the
+      TLS handshake as well;
+    - after ``DOWNLOAD_CONNECT_TIMEOUT`` (30 s) without a TCP connection;
     - after ``DOWNLOAD_READ_TIMEOUT`` (60 s) without receiving any data.
 
     It has no total timeout. aiohttp's total covers the whole request,
     reading the body included, so any total (its default is 5 minutes) would
     cut off a large OSM extract on a slow enough connection while it is still
-    receiving data. A dead connection or a stalled download is caught by the
-    two timeouts above instead.
+    receiving data. A hung resolver or proxy, a dead connection or a stalled
+    download is caught by the three timeouts above instead.
 
     Every HTTP session of the analyzer must come from this function, so they
     all behave the same.
@@ -57,11 +61,12 @@ def create_session() -> aiohttp.ClientSession:
         ...     async with create_session() as session:
         ...         return session.timeout
         >>> t = asyncio.run(timeout())
-        >>> (t.total, t.sock_connect, t.sock_read)
-        (None, 30, 60)
+        >>> (t.total, t.connect, t.sock_connect, t.sock_read)
+        (None, 120, 30, 60)
     """
     timeout = aiohttp.ClientTimeout(
         total=None,
+        connect=DOWNLOAD_SETUP_TIMEOUT,
         sock_connect=DOWNLOAD_CONNECT_TIMEOUT,
         sock_read=DOWNLOAD_READ_TIMEOUT,
     )
