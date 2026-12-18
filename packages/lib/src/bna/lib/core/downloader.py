@@ -11,6 +11,9 @@ PFB_PUBLIC_DOCUMENTS_URL = "https://s3.amazonaws.com/pfb-public-documents"
 TIGER_URL = "https://www2.census.gov/geo/tiger"
 CHUNK_SIZE = 65536
 LODES_URL = "https://lehd.ces.census.gov/data/lodes/LODES8"
+# Timeouts of every request, in seconds. See `create_session()`.
+DOWNLOAD_CONNECT_TIMEOUT = 30
+DOWNLOAD_READ_TIMEOUT = 60
 
 
 def create_session() -> aiohttp.ClientSession:
@@ -26,6 +29,17 @@ def create_session() -> aiohttp.ClientSession:
     effect, it also sends the credentials that ``~/.netrc`` (or ``$NETRC``)
     holds for a host, including its ``default`` entry, to that host.
 
+    Each request of the session times out:
+
+    - after ``DOWNLOAD_CONNECT_TIMEOUT`` (30 s) without a connection;
+    - after ``DOWNLOAD_READ_TIMEOUT`` (60 s) without receiving any data.
+
+    It has no total timeout. aiohttp's total covers the whole request,
+    reading the body included, so any total (its default is 5 minutes) would
+    cut off a large OSM extract on a slow enough connection while it is still
+    receiving data. A dead connection or a stalled download is caught by the
+    two timeouts above instead.
+
     Every HTTP session of the analyzer must come from this function, so they
     all behave the same.
 
@@ -39,8 +53,19 @@ def create_session() -> aiohttp.ClientSession:
         ...         return not session.closed and session.trust_env
         >>> asyncio.run(is_open_and_trusts_env())
         True
+        >>> async def timeout() -> aiohttp.ClientTimeout:
+        ...     async with create_session() as session:
+        ...         return session.timeout
+        >>> t = asyncio.run(timeout())
+        >>> (t.total, t.sock_connect, t.sock_read)
+        (None, 30, 60)
     """
-    return aiohttp.ClientSession(trust_env=True)
+    timeout = aiohttp.ClientTimeout(
+        total=None,
+        sock_connect=DOWNLOAD_CONNECT_TIMEOUT,
+        sock_read=DOWNLOAD_READ_TIMEOUT,
+    )
+    return aiohttp.ClientSession(trust_env=True, timeout=timeout)
 
 
 async def fetch_text(

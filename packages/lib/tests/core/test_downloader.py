@@ -5,10 +5,22 @@ an ``aiohttp.ClientSession``: it trusts the environment, so downloads go
 through the proxies set in ``HTTP_PROXY``/``HTTPS_PROXY``. A session built
 anywhere else would silently connect directly, which sandboxes such as nono
 and corporate networks block.
+
+It also bounds every request by timeouts that let a long download finish as
+long as it keeps receiving data, and fail once it stalls.
 """
 
+import asyncio
 import pathlib
 import re
+lazy from collections.abc import AsyncIterator
+
+import aiohttp
+import pytest
+import pytest_asyncio
+from aiohttp import web
+
+from bna.lib.core import downloader
 
 # packages/lib/tests/core/test_downloader.py -> packages/lib -> repository root.
 LIB_MEMBER_DIR = pathlib.Path(__file__).resolve().parents[2]
@@ -30,3 +42,78 @@ def test_sessions_only_come_from_create_session() -> None:
         f"aiohttp.ClientSession() in: {', '.join(offenders)}"
     )
     assert not offenders, message
+
+
+@pytest.mark.asyncio
+async def test_session_has_no_total_timeout() -> None:
+    """Ensure a long download is not cut off by a total duration."""
+    async with downloader.create_session() as session:
+        timeout = session.timeout
+
+    assert timeout.total is None
+    assert timeout.sock_connect == 30
+    assert timeout.sock_read == 60
+
+
+@pytest_asyncio.fixture
+async def stalled_server_url() -> AsyncIterator[str]:
+    """
+    Serve a response that sends its headers and part of its body, then stalls.
+
+    Skips the test where direct connections to the local server are not
+    permitted, such as in the nono sandbox, which only lets traffic out
+    through its proxy, while ``NO_PROXY`` keeps ``127.0.0.1`` off the proxy.
+
+    Yields:
+        The URL of the stalled response.
+    """
+    release = asyncio.Event()
+
+    async def stall(request: web.Request) -> web.StreamResponse:
+        response = web.StreamResponse(headers={"Content-Length": "1024"})
+        await response.prepare(request)
+        await response.write(b"partial")
+        await release.wait()
+        return response
+
+    app = web.Application()
+    app.router.add_get("/extract.osm.pbf", stall)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    port = runner.addresses[0][1]
+    try:
+        try:
+            _, writer = await asyncio.open_connection("127.0.0.1", port)
+        except PermissionError:
+            pytest.skip("direct connections to 127.0.0.1 are not permitted here")
+        writer.close()
+        await writer.wait_closed()
+        yield f"http://127.0.0.1:{port}/extract.osm.pbf"
+    finally:
+        release.set()
+        await runner.cleanup()
+
+
+@pytest.mark.asyncio
+async def test_stalled_read_times_out(
+    stalled_server_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """
+    Ensure a download that stops receiving data still fails.
+
+    The read timeout is shortened so the test takes a fraction of a second.
+    Without a read timeout, the read would hang until the outer five-second
+    limit fails the test.
+    """
+    monkeypatch.setattr(downloader, "DOWNLOAD_READ_TIMEOUT", 0.2)
+
+    async with (
+        asyncio.timeout(5),
+        downloader.create_session() as session,
+        session.get(stalled_server_url) as response,
+    ):
+        with pytest.raises(aiohttp.SocketTimeoutError):
+            await response.read()
