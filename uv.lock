@@ -2951,15 +2951,15 @@ wheels = [
 
 [[package]]
 name = "types-boto3"
-version = "1.44.13"
+version = "1.44.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "botocore-stubs" },
     { name = "types-s3transfer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c0/b9/17e24ccacf702f2f5a6f16ed18b7c6d267d624bf4d1802d1206afee0ace1/types_boto3-1.44.13.tar.gz", hash = "sha256:1de530f5ea9fa4357de0f9516b205fc6a3480d7768ecc780971d31e66e8d87e8", size = 107830, upload-time = "2026-11-28T01:37:51.457Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b9/07/97e892009ef3689c1c598aa0019caedb68aefa3f6513d76704b266785672/types_boto3-1.44.23.tar.gz", hash = "sha256:d7f1e6d1939a7f58a94aade33d09ab9c68991c7e70f44a21696e2c47ebf4d3a7", size = 109753, upload-time = "2026-12-11T09:44:43.876Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/48/5c/d4fcf392a46ffbedf9d8bed145f868aad55bb77a50e52787989147783aa3/types_boto3-1.44.13-py3-none-any.whl", hash = "sha256:5588311c64acab0a56b88aa7d59c927f008d14fa6e1bdf667e84f335e6a659d3", size = 73002, upload-time = "2026-11-28T01:37:48.589Z" },
+    { url = "https://files.pythonhosted.org/packages/04/29/ad6a465d9c0d4623a32ad29bc54dc3d464599019aeeff618b8776ddac862/types_boto3-1.44.23-py3-none-any.whl", hash = "sha256:d69656202b8b0d45d666c13b5c77518f2bb97d9e9cf2445b7ea9b657bf4669f9", size = 74065, upload-time = "2026-12-11T09:44:39.197Z" },
 ]
 
 [[package]]
