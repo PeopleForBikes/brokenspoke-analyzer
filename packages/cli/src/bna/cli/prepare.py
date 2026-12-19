@@ -183,6 +183,19 @@ async def prepare_(  # noqa: PLR0915
             with console.status("Downloading..."):
                 await bna_store.download_city_speed_limits(session)
 
+            # Apply the city speed limit given on the command line.
+            if city_speed_limit is not None and fips_code:
+                console.log(
+                    f"[green]Setting the city speed limit to {city_speed_limit} mph...",
+                )
+                analysis.set_city_speed_limit(
+                    data_dir,
+                    city,
+                    state_abbrev,
+                    fips_code,
+                    city_speed_limit,
+                )
+
             if state_abbrev.lower() == "pr":
                 logger.warning(
                     f"There is no LODES data for the state of '{state_abbrev}'",
