@@ -3,6 +3,7 @@
 from importlib import metadata
 
 from typer.testing import CliRunner
+lazy import pytest
 
 from bna.cli import root
 
@@ -40,4 +41,22 @@ def test_subcommand_help_runs_the_root_callback() -> None:
     detect a callback that fails on every invocation.
     """
     result = runner.invoke(root.app, ["cache", "--help"])
+    assert result.exit_code == 0, result.output
+
+
+def test_subcommand_does_not_read_the_distribution_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ensure a subcommand never looks up the distribution version.
+
+    Typer runs the ``--version`` callback on every command, with ``value=None``
+    when the flag is absent. It must only read the distribution metadata when
+    the flag is given.
+    """
+
+    def fail(distribution: str) -> str:
+        raise AssertionError(f"unexpected metadata lookup for {distribution}")
+
+    monkeypatch.setattr(metadata, "version", fail)
+    result = runner.invoke(root.app, ["cache", "dir"])
     assert result.exit_code == 0, result.output
