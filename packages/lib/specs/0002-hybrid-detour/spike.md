@@ -436,6 +436,65 @@ every city.
 Royalton doesn't change at 300 m although it gains its two trail pairs: none of
 the three blocks has residents (§5.6).
 
+### 5.8 Road-midpoint costs: how often they decide a pair
+
+**Why the network works this way.** `build_network.sql` makes each road piece a
+vertex and each move from one piece to the next at an intersection a link, so
+that a link can carry the crossing's stress, turn angle and one-way direction
+(`int_crossing`, `int_stress`, `turn_angle` in `neighborhood_ways_net_link`). A
+link costs half of each piece (`build_network.sql:463-464`): in the middle of a
+trip the halves add up to whole pieces, but each end of a trip is off by half a
+piece.
+
+**Measure.** `midpoint.sql` (agent's scratch directory, read-only) recomputes
+both costs of every pair of two different blocks as "arrive at the junction of
+the target road": for each road of the target block, `total_cost` minus half the
+road's length (floored at 0), minimum over the roads. It then applies the chosen
+rule (1.25 or 250 m) to the stored and to the adjusted costs. Only the target
+end is corrected; the start end has the same bias but the tables don't record
+the starting road.
+
+| City         | Low stress at 250 m | Gained |  Lost | Pairs that flip |
+| ------------ | ------------------: | -----: | ----: | --------------: |
+| Royalton     |                  24 |      3 |     0 |           12.5% |
+| Kent Narrows |                  80 |      0 |     4 |            5.0% |
+| Sisters      |               5,158 |     27 |    25 |            1.0% |
+| Bend         |             107,236 |    460 |   487 |            0.9% |
+| Bellingham   |             164,171 |    690 |   711 |            0.9% |
+| Pittsburgh   |             810,586 |  3,129 | 4,785 |            1.0% |
+
+**Neither measure is right on long pieces**, in opposite directions:
+
+- **Royalton 2023 → 2025/2026** (§5.6): the long piece (trail 390, 618 m) lies
+  inside the target block. The midpoint charges the low-stress route 309 m for
+  riding into the block; the junction measure gives 381 m for both routes, and
+  the pairs connect (so does 1025 → 1026, in one direction).
+- **Kent Narrows 1007 → 4001** (and three more pairs with block 4001): the
+  shortest route arrives on road 56, a 914 m one-way piece of Blue Star Memorial
+  Highway that starts 529 m from block 4001 and ends at its edge. The midpoint
+  gives 662 m (205 + 457), close to the real ≈ 735 m to the block edge, and the
+  813 m trail route passes (1.23). The junction measure gives 205 m, counting
+  the route as arrived 529 m from the block, and the pair fails.
+
+**How long the pieces are** (`neighborhood_ways`, whole network):
+
+| City         | Median piece | Pieces over 300 m | Length in pieces over 300 m |
+| ------------ | -----------: | ----------------: | --------------------------: |
+| Pittsburgh   |         11 m |              1.1% |                       13.5% |
+| Bellingham   |         22 m |              1.7% |                       17.9% |
+| Bend         |         28 m |              2.0% |                       17.5% |
+| Sisters      |         34 m |              2.0% |                       18.6% |
+| Kent Narrows |         71 m |             10.7% |                       46.7% |
+| Royalton     |        221 m |             42.4% |                       84.5% |
+
+What it means: in cities the effect flips about 1% of low-stress pairs, close to
+balanced, so scores barely move. It matters in rural towns with long pieces,
+which already suffer from very large census blocks. It does not change the
+choice of X. Possible fixes, simplest first: cut long pieces (for example to at
+most 100 m) when building the network; measure trips to where a road enters the
+block; or rebuild the network with intersections as vertices, a redesign better
+suited to the 5.0 Python migration.
+
 ## 6. Conclusion & Recommendation
 
 **Go**, with X = 250 m (Grace, 2026-12-18): two blocks connect at low stress
@@ -469,11 +528,11 @@ The trail pairs' 288 m comes from the network's cost model, not from a detour
 
 ## 7. Still Open
 
-- **Road-midpoint costs** (§5.6): a step between two roads costs half of each
-  road's length, so reaching a block through a long road (often an unsplit
-  trail) costs more than through a short stub at the same junction. In Royalton
-  this alone makes a direct trail route look 288 m longer. How many pairs it
-  affects, and whether it needs an issue, is not measured.
+- **Road-midpoint costs** (§5.6, §5.8): each end of a trip is off by half a road
+  piece. It flips about 1% of low-stress pairs in cities, in both directions,
+  and matters more in rural towns with long pieces. Not addressed here; a
+  candidate for the 5.0 network design, or for cutting long pieces in
+  `build_network.sql`.
 - **Combine, TX** has no run on this base (LODES year detection timed out
   twice). It is not needed for the verdict: like the other rural towns it is
   unlikely to have pairs within 250 m.
