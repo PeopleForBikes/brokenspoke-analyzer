@@ -48,6 +48,7 @@ GEOFABRIK = "https://download.geofabrik.de"
             "australian capital territory",
             "australia-oceania/australia/act/act-latest.osm.pbf",
         ),
+        ("beijing", "asia/china/beijing/beijing-latest.osm.pbf"),
         ("berlin", "europe/germany/berlin/berlin-latest.osm.pbf"),
         ("bremen", "europe/germany/bremen/bremen-latest.osm.pbf"),
         (

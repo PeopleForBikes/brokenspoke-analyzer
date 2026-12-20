@@ -38,6 +38,15 @@ and this project adheres to [Semantic Versioning].
 - Fix bug in identifying one-way contraflow and two-way cycle tracks. [#1107]
 - `configure` reloads the database configuration, so that the settings it writes
   take effect, and warns about the ones that need a restart. [#1357]
+- `bna-cache-warmer --clear-osm` deletes the cached OSM data instead of
+  crashing. [#1406]
+- `bna-cache-warmer` goes on when an OSM region fails to download or to be
+  cached, then lists the missing regions and exits with an error. It used to
+  exit with 0, or to stop at the first connection or storage error. [#1407]
+- `bna-cache-warmer` no longer downloads the five multi-state US extracts, such
+  as `us-west`, which duplicate the states. [#1407]
+- `bna-cache-warmer` caches the OSM data of Georgia (US) and Beijing, and
+  `beijing` is accepted as an OSM region. [#1407]
 
 [#1163]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306
@@ -48,6 +57,8 @@ and this project adheres to [Semantic Versioning].
 [#1355]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1355
 [#1357]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1357
 [#1107]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1107
+[#1406]: https://github.com/PeopleForBikes/brokenspoke-analyzer/issues/1406
+[#1407]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1407
 
 ## [3.3.0] - 2026-10-29
 
