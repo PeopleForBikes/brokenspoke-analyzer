@@ -382,6 +382,7 @@ class OSMAdapter(SourceAdapter):
         - Removing `pyrosm` ambiguities between cities and regions by
           qualifying them with their region:
 
+          - Beijing (CN)
           - Berlin (DE)
           - Bremen (DE)
           - Bristol (UK)
@@ -400,6 +401,7 @@ class OSMAdapter(SourceAdapter):
         """
         custom_region_mapping: dict[str, str] = {
             "australian_capital_territory": "act",
+            "beijing": "china/beijing",
             "berlin": "germany/berlin",
             "bremen": "germany/bremen",
             "bristol": "united_kingdom/bristol",
