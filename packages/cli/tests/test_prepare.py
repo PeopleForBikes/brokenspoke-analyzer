@@ -14,6 +14,7 @@ from typing import (
     ClassVar,
 )
 
+import click
 import geopandas
 import numpy
 import pytest
@@ -389,7 +390,7 @@ def test_prepare_cmd_requires_the_fips_code_of_us_cities(
 
     assert result.exit_code == 2, result.output
     assert "a FIPS code is required for US cities" in " ".join(
-        result.output.replace("│", " ").split()
+        click.unstyle(result.output).replace("│", " ").split()
     )
     assert calls == []
 
