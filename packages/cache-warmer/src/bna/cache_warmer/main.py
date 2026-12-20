@@ -31,6 +31,7 @@ import aiohttp
 import pycountry
 import rich
 import typer
+from obstore import exceptions as obstore_exceptions
 from pyrosm import data
 
 from bna.cli import (
@@ -67,11 +68,11 @@ SKIPPED_OSM_REGIONS = frozenset(
         "pitcairn-islands",
         "polynesie-francaise",
         "russia",
-        "us-midwest",
-        "us-northeast",
-        "us-pacific",
-        "us-south",
-        "us-west",
+        "us_midwest",
+        "us_northeast",
+        "us_pacific",
+        "us_south",
+        "us_west",
         "usa",
         "wallis-et-futuna",
     }
@@ -128,7 +129,12 @@ async def download_osm_regions(
         cache_only: only fill the cache, and leave the data store as it is.
 
     Returns:
-        The names of the regions which could not be downloaded.
+        The names of the regions which could not be downloaded or cached.
+
+    Raises:
+        ReadOnlyCacheError: if the cache refuses a write for lack of permission.
+        obstore.exceptions.BaseError: if the cache refuses any other access for
+            lack of permission.
     """
     console = rich.get_console()
     osm_regions = list_osm_regions()
@@ -156,6 +162,12 @@ async def download_osm_regions(
                 failed_regions.append(region)
             except (ValueError, aiohttp.ClientError) as e:
                 console.log(f"Error downloading OSM data for {region}: {e}")
+                failed_regions.append(region)
+            except obstore_exceptions.BaseError as e:
+                # Without access to the cache, the other regions fail as well.
+                if datastore.is_permission_error(e):
+                    raise
+                console.log(f"Error caching OSM data for {region}: {e}")
                 failed_regions.append(region)
     return failed_regions
 

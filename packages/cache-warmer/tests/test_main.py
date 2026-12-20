@@ -9,6 +9,7 @@ import aiohttp
 import pytest
 import typer
 import yarl
+from obstore import exceptions as obstore_exceptions
 from typer.testing import CliRunner
 
 from bna.cache_warmer import main
@@ -128,6 +129,11 @@ def test_osm_regions_all_resolve_to_a_url() -> None:
         assert datasource.OSMAdapter(region).urls
 
 
+def test_skipped_osm_regions_are_all_listed() -> None:
+    """Ensure no region escapes the skip list because its name is misspelled."""
+    assert set(main.list_osm_regions()) >= main.SKIPPED_OSM_REGIONS
+
+
 @pytest.mark.parametrize(
     ("region", "expected_path"),
     [
@@ -151,8 +157,9 @@ def test_osm_regions_include_ambiguous_names(region: str, expected_path: str) ->
         aiohttp.ServerDisconnectedError(),
         TimeoutError(),
         ValueError("unknown region"),
+        obstore_exceptions.GenericError("the upload failed"),
     ],
-    ids=["http-status", "disconnected", "timeout", "value-error"],
+    ids=["http-status", "disconnected", "timeout", "value-error", "storage"],
 )
 def test_failed_osm_region_is_reported_at_the_end(
     warmed_store: MagicMock, error: Exception, flags: list[str]
@@ -173,6 +180,27 @@ def test_failed_osm_region_is_reported_at_the_end(
     attempted = [c.args[1] for c in warmed_store.download_osm_data.await_args_list]
     assert attempted == ["alabama", "delaware", "utah"]
     assert warmed_store.clear_source.await_count == len(flags)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        datastore.ReadOnlyCacheError("read-only cache"),
+        obstore_exceptions.PermissionDeniedError("access denied"),
+        obstore_exceptions.GenericError("Read-only file system (os error 30)"),
+    ],
+    ids=["read-only", "permission-denied", "read-only-file-system"],
+)
+def test_refused_cache_access_stops_the_osm_downloads(
+    warmed_store: MagicMock, error: Exception
+) -> None:
+    """Ensure the warmer does not try every region when none can be cached."""
+    warmed_store.download_osm_data.side_effect = error
+
+    result = runner.invoke(main.app, ["local"])
+
+    assert result.exception is error
+    warmed_store.download_osm_data.assert_awaited_once()
 
 
 def test_successful_osm_downloads_exit_without_error(warmed_store: MagicMock) -> None:
