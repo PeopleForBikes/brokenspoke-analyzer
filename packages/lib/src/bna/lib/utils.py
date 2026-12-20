@@ -299,6 +299,9 @@ def normalize_country_name(country: str) -> str:
         >>> normalize_country_name("USA")
         united states
 
+        >>> normalize_country_name("United States of America")
+        united states
+
         >>> normalize_country_name("France")
         France
 
@@ -322,11 +325,19 @@ def is_usa(country: str) -> bool:
         >>> is_usa('United States')
         True
 
+        >>> is_usa('United States of America')
+        True
+
         >>> is_usa('France')
         False
 
     """
-    return country.upper() in ["US", "USA", "UNITED STATES"]
+    return country.strip().upper() in [
+        "US",
+        "USA",
+        "UNITED STATES",
+        "UNITED STATES OF AMERICA",
+    ]
 
 
 def country_iso_alpha3(country: str) -> str | None:

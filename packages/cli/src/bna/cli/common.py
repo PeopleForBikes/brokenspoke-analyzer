@@ -14,11 +14,13 @@ from typing import (
 lazy from collections.abc import Callable
 
 import typer
+lazy from loguru import logger
 
 from bna.lib import (
     constant,
     utils,
 )
+from bna.lib.core import analysis
 
 # Default constants shared with the library.
 DEFAULT_BUFFER = constant.DEFAULT_BUFFER
@@ -39,49 +41,39 @@ DEFAULT_LODES_YEAR = 2022
 DEFAULT_WORLDPOP_YEAR: int = datetime.now(tz=UTC).year
 
 
-def normalize_fips_code(value: str) -> str:
-    """Left-pad a FIPS code with zeros to 7 digits.
+def validate_region(country: str, region: str | None) -> str | None:
+    """Ensure the region (state) is set and valid for US cities.
 
-    Non-US cities use ``0000000``, so a code given as ``0`` must reach the
-    library in that same form.
-
-    Parameters
-    ----------
-    value
-        FIPS code given on the command line.
-
-    Returns
-    -------
-    str
-        The FIPS code, left-padded with zeros to 7 digits.
-
-    Raises
-    ------
-    typer.BadParameter
-        If the code is empty, contains a character other than ``0-9``, or is
-        longer than 7 digits.
-
-    Examples
-    --------
-    >>> normalize_fips_code("0")
-    '0000000'
-    >>> normalize_fips_code("123456")
-    '0123456'
-    >>> normalize_fips_code("3570670")
-    '3570670'
+    All entry points should invoke this function, whether through
+    the Typer ``_validate_region_from_cli``callback on the
+    ``common.Region`` type or directly, to ensure that a city
+    reaches the library with a validated region.
     """
-    if not re.fullmatch(r"[0-9]{1,7}", value):
-        raise typer.BadParameter(f"FIPS code must be at most 7 digits, got {value!r}")
-    return value.zfill(7)
+    if utils.is_usa(country):
+        if not region:
+            raise ValueError("the state is required for US cities")
+        analysis.state_info(region)  # Raises ValueError if not found
+    return region
+
+
+def _validate_region_from_cli(ctx: typer.Context, region: str | None) -> str | None:
+    """Wrap ``validate_region`` for use as typer callback."""
+    country = ctx.params["country"]
+    try:
+        validate_region(country=country, region=region)
+    except ValueError as e:
+        raise typer.BadParameter(str(e)) from e
+    else:
+        return region
 
 
 def resolve_fips_code(country: str, region: str | None, fips_code: str) -> str:
     """Return the FIPS code a city is analyzed with.
 
-    Every entry point applies these rules, so that a city reaches the library
-    with the same code whichever command, or ``bna-batch``, ran it: a non-US
-    city always uses ``DEFAULT_CITY_FIPS_CODE``, and a US city its own code,
-    left-padded with zeros to 7 digits.
+    All entry points should invoke this function, whether through the Typer
+    callback `` _resolve_fips_code_from_cli`` on the ``common.FIPSCode`` type
+    or directly, to ensure that a city reaches the library with the same
+    FIPS code no matter how it was run.
 
     Parameters
     ----------
@@ -101,9 +93,10 @@ def resolve_fips_code(country: str, region: str | None, fips_code: str) -> str:
     Raises
     ------
     ValueError
-        If the city is in the USA and has no region or no FIPS code of its own.
-    typer.BadParameter
-        If a US city's code is not 1 to 7 ASCII digits.
+        If the city is in the USA and at least one of the following:
+            A FIPS code was not provided;
+            The FIPS code was not 1 to 7 ASCII digits;
+            The region's (state's) FIPS code did not match the city's.
 
     Examples
     --------
@@ -114,12 +107,36 @@ def resolve_fips_code(country: str, region: str | None, fips_code: str) -> str:
     >>> resolve_fips_code("united states", "new mexico", "3570670")
     '3570670'
     """
-    if not utils.is_usa(country):
+    normalized_fips = fips_code.zfill(7)
+    if not utils.is_usa(country) and normalized_fips != DEFAULT_CITY_FIPS_CODE:
+        logger.warning(
+            "[yellow]fips_code only applies to US cities and will be ignored!"
+        )
         return DEFAULT_CITY_FIPS_CODE
-    fips_code = normalize_fips_code(fips_code)
-    if not region or fips_code == DEFAULT_CITY_FIPS_CODE:
-        raise ValueError("`state` and `fips_code` are required for US cities")
-    return fips_code
+
+    if utils.is_usa(country):
+        if not bool(re.fullmatch(r"[0-9]{7}", normalized_fips)):
+            raise ValueError(f"FIPS code must be 1 to 7 digits, got {fips_code!r}")
+        if normalized_fips == DEFAULT_CITY_FIPS_CODE:
+            raise ValueError("a FIPS code is required for US cities")
+        _, state_fips = analysis.state_info(region)
+        if region and not normalized_fips.startswith(state_fips):
+            raise ValueError(
+                f"{normalized_fips!r} has state FIPS prefix {normalized_fips[:2]!r}, "
+                f"which does not match the {region.title()} prefix {state_fips!r}"
+            )
+
+    return normalized_fips
+
+
+def _resolve_fips_code_from_cli(ctx: typer.Context, fips_code: str) -> str:
+    """Wrap ``validate_fips_code`` for use as typer callback."""
+    country: str = ctx.params["country"]
+    region: str | None = ctx.params.get("region")
+    try:
+        return resolve_fips_code(country=country, region=region, fips_code=fips_code)
+    except ValueError as e:
+        raise typer.BadParameter(str(e)) from e
 
 
 # Default Typer Arguments/Options.
@@ -152,7 +169,9 @@ ContainerName = Annotated[
     str | None,
     typer.Option(help="give a specific name to the container running the BNA"),
 ]
-Country = Annotated[str, typer.Argument()]
+Country = Annotated[
+    str, typer.Argument(is_eager=True, parser=utils.normalize_country_name)
+]
 DatabaseURL = Annotated[str, typer.Option(help="database URL", envvar="DATABASE_URL")]
 DataDir = Annotated[
     pathlib.Path,
@@ -190,7 +209,10 @@ ExportDirArg = Annotated[pathlib.Path, typer.Argument(**export_dir_kwargs)]
 ExportDirOpt = Annotated[pathlib.Path, typer.Option(**export_dir_kwargs)]
 FIPSCode = Annotated[
     str,
-    typer.Argument(help="US city FIPS code", callback=normalize_fips_code),
+    typer.Argument(
+        help="US city FIPS code",
+        callback=_resolve_fips_code_from_cli,
+    ),
 ]
 LODESYear = Annotated[
     int | None,
@@ -207,7 +229,11 @@ NoCache = Annotated[
 ]
 Region = Annotated[
     str | None,
-    typer.Argument(help="world region (e.g., state, province, community, etc...)"),
+    typer.Argument(
+        help="world region (e.g., state, province, community, etc...)",
+        is_eager=True,
+        callback=_validate_region_from_cli,
+    ),
 ]
 Retries = Annotated[
     int, typer.Option(min=0, help="number of times to retry downloading files")

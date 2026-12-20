@@ -230,13 +230,61 @@ def test_import_all_pads_the_fips_code_of_a_non_us_city(
     assert [call["fips_code"] for call in all_wrapper_calls] == ["0000000"]
 
 
-@pytest.mark.parametrize("fips_code", ["", "12a4", "-1", "12345678"])
+@pytest.mark.parametrize(
+    ("fips_code", "message"),
+    [
+        pytest.param(
+            "3",
+            "'0000003' has state FIPS prefix '00', "
+            "which does not match the New Mexico prefix '35'",
+            id="1 digit",
+        ),
+        pytest.param(
+            "35",
+            "'0000035' has state FIPS prefix '00', "
+            "which does not match the New Mexico prefix '35'",
+            id="state code only",
+        ),
+        pytest.param(
+            "350000",
+            "'0350000' has state FIPS prefix '03', "
+            "which does not match the New Mexico prefix '35'",
+            id="6 digits",
+        ),
+        pytest.param(
+            "12a4",
+            "FIPS code must be 1 to 7 digits",
+            id="letters",
+        ),
+        pytest.param(
+            "-1",
+            "FIPS code must be 1 to 7 digits",
+            id="negative",
+        ),
+        pytest.param(
+            "12345678",
+            "FIPS code must be 1 to 7 digits",
+            id="8 digits from another state",
+        ),
+        pytest.param(
+            "35706700",
+            "FIPS code must be 1 to 7 digits",
+            id="8 digits matching the state",
+        ),
+        pytest.param(
+            "35abcde",
+            "FIPS code must be 1 to 7 digits",
+            id="letters matching the state",
+        ),
+    ],
+)
 def test_import_all_rejects_an_invalid_fips_code(
     tmp_path: pathlib.Path,
     all_wrapper_calls: list[dict[str, Any]],
     fips_code: str,
+    message: str,
 ) -> None:
-    """Ensure a FIPS code that is not 1 to 7 digits is refused before importing."""
+    """Ensure an invalid FIPS code is refused before importing."""
     result = runner.invoke(
         root.app,
         [
@@ -253,7 +301,7 @@ def test_import_all_rejects_an_invalid_fips_code(
         env={"DATABASE_URL": DATABASE_URL},
     )
     assert result.exit_code == 2, result.output
-    assert "FIPS code must be at most 7 digits" in result.output
+    assert message in " ".join(result.output.replace("│", " ").split())
     assert not all_wrapper_calls
 
 
@@ -316,9 +364,9 @@ def test_import_requires_the_fips_code_of_a_us_city(
         ],
         env={"DATABASE_URL": DATABASE_URL},
     )
-    assert isinstance(result.exception, ValueError), result.output
-    assert str(result.exception) == (
-        "`state` and `fips_code` are required for US cities"
+    assert result.exit_code == 2, result.output
+    assert "a FIPS code is required for US cities" in " ".join(
+        result.output.replace("│", " ").split()
     )
     assert not all_wrapper_calls
     assert not osm_wrapper_calls

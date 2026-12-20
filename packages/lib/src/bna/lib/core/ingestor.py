@@ -638,13 +638,6 @@ def neighborhood_wrapper(
     Wrap the `import_neighborhood` function to allow calling it with only parameters
     that cannot be computed.
     """
-    # Handles us/usa as the same country.
-    country = utils.normalize_country_name(country)
-
-    # Ensure US/USA cities have the right parameters.
-    if utils.is_usa(country) and not region:
-        raise ValueError("`state` is required for US cities")
-
     # Prepare the database connection.
     engine = dbcore.create_psycopg_engine(database_url)
 
@@ -711,9 +704,6 @@ def osm_wrapper(
     """
     # Prepare the database connection.
     engine = dbcore.create_psycopg_engine(database_url)
-
-    # Handles us/usa as the same country.
-    country = utils.normalize_country_name(country)
 
     # Prepare the files to import.
     _, _, slug = analysis.osmnx_query(country, city, region)
