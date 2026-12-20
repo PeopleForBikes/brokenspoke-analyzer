@@ -48,10 +48,6 @@ def prepare_cmd(
     if not block_population:
         raise ValueError("`block_population` must be set")
 
-    # Handles us/usa as the same country.
-    country = utils.normalize_country_name(country)
-    fips_code = common.resolve_fips_code(country, region, fips_code)
-
     logger.debug(f"{data_dir=}")
     asyncio.run(
         prepare_(
@@ -66,7 +62,7 @@ def prepare_cmd(
             lodes_year=lodes_year,
             mirror=mirror or None,
             no_cache=bool(no_cache),
-            region=region or None,
+            region=region,
             retries=retries,
             worldpop_year=worldpop_year,
         ),

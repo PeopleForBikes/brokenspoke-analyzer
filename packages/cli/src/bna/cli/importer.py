@@ -27,12 +27,6 @@ def all_(
     city_speed_limit: common.SpeedLimit = None,
 ) -> None:
     """Import all files into database."""
-    fips_code = common.resolve_fips_code(country, region, fips_code)
-
-    # Set the region as the country if it was not provided.
-    if not region:
-        region = country
-
     asyncio.run(
         ingestor.all_wrapper(
             city=city,
@@ -41,7 +35,7 @@ def all_(
             database_url=database_url,
             fips_code=fips_code,
             lodes_year=lodes_year,
-            region=region,
+            region=region or country,
             city_speed_limit_override=city_speed_limit,
         ),
     )
@@ -58,8 +52,6 @@ def neighborhood(
 ) -> None:
     """Import neighborhood data."""
     # Make MyPy happy.
-    if not region:
-        raise ValueError("`region` must be set")
     if not buffer:
         raise ValueError("`buffer` must be set")
 
@@ -68,7 +60,7 @@ def neighborhood(
         country=country,
         data_dir=data_dir,
         database_url=database_url,
-        region=region,
+        region=region or country,
     )
 
 
@@ -101,17 +93,12 @@ def osm(
     city_speed_limit: common.SpeedLimit = None,
 ) -> None:
     """Import OSM data."""
-    # Make mypy happy.
-    if not region:
-        raise ValueError("`region` must be set")
-    fips_code = common.resolve_fips_code(country, region, fips_code)
-
     ingestor.osm_wrapper(
         city=city,
         country=country,
         data_dir=data_dir,
         database_url=database_url,
         fips_code=fips_code,
-        region=region,
+        region=region or country,
         city_speed_limit_override=city_speed_limit,
     )

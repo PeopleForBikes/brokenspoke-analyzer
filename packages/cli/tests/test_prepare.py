@@ -331,6 +331,29 @@ def test_prepare_cmd_normalizes_its_options(
     assert kwargs["no_cache"] is True
 
 
+def test_prepare_cmd_pads_the_fips_code_of_a_us_city(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ensure a FIPS code read without its leading zero is padded."""
+    calls = record_prepare(monkeypatch)
+    result = runner.invoke(
+        root.app,
+        [
+            "prepare",
+            "usa",
+            "flagstaff",
+            "arizona",
+            "423620",
+            "--data-dir",
+            str(tmp_path),
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    (kwargs,) = calls
+    assert kwargs["fips_code"] == "0423620"
+
+
 def test_prepare_cmd_resets_the_fips_code_of_non_us_cities(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -364,8 +387,10 @@ def test_prepare_cmd_requires_the_fips_code_of_us_cities(
         ["prepare", "usa", "santa rosa", "new mexico", "--data-dir", str(tmp_path)],
     )
 
-    assert result.exit_code != 0
-    assert isinstance(result.exception, ValueError)
+    assert result.exit_code == 2, result.output
+    assert "a FIPS code is required for US cities" in " ".join(
+        result.output.replace("│", " ").split()
+    )
     assert calls == []
 
 

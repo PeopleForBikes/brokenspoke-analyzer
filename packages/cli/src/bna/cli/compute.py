@@ -46,7 +46,6 @@ def compute_cmd(
     engine = dbcore.create_psycopg_engine(database_url)
 
     # Prepare directories.
-    country = utils.normalize_country_name(country)
     _, _, slug = analysis.osmnx_query(country, city, region)
     traversable = resources.files("bna.lib.scripts.sql")
     res = pathlib.Path(traversable._paths[0])  # # ty:ignore[missing-attribute]

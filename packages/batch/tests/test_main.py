@@ -131,9 +131,7 @@ def test_refuses_a_us_city_without_a_region(
     path.write_text('country,region,city,fips_code\nusa,,"santa rosa",3570670\n')
     result = runner.invoke(app, [str(path)])
     assert isinstance(result.exception, ValueError), result.output
-    assert str(result.exception) == (
-        "`state` and `fips_code` are required for US cities"
-    )
+    assert str(result.exception) == "the state is required for US cities"
     compose.assert_not_called()
 
 
