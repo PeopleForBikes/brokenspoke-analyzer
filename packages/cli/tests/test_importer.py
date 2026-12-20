@@ -236,19 +236,19 @@ def test_import_all_pads_the_fips_code_of_a_non_us_city(
         pytest.param(
             "3",
             "'0000003' has state FIPS prefix '00', "
-            "which does not match the New Mexico prefix '35'",
+            "which does not match the NM prefix '35'",
             id="1 digit",
         ),
         pytest.param(
             "35",
             "'0000035' has state FIPS prefix '00', "
-            "which does not match the New Mexico prefix '35'",
+            "which does not match the NM prefix '35'",
             id="state code only",
         ),
         pytest.param(
             "350000",
             "'0350000' has state FIPS prefix '03', "
-            "which does not match the New Mexico prefix '35'",
+            "which does not match the NM prefix '35'",
             id="6 digits",
         ),
         pytest.param(
