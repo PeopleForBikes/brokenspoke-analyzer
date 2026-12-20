@@ -38,6 +38,8 @@ and this project adheres to [Semantic Versioning].
 - Fix bug in identifying one-way contraflow and two-way cycle tracks. [#1107]
 - `configure` reloads the database configuration, so that the settings it writes
   take effect, and warns about the ones that need a restart. [#1357]
+- `bna-cache-warmer --clear-osm` deletes the cached OSM data instead of
+  crashing. [#1406]
 
 [#1163]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306
@@ -48,6 +50,7 @@ and this project adheres to [Semantic Versioning].
 [#1355]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1355
 [#1357]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1357
 [#1107]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1107
+[#1406]: https://github.com/PeopleForBikes/brokenspoke-analyzer/issues/1406
 
 ## [3.3.0] - 2026-10-29
 

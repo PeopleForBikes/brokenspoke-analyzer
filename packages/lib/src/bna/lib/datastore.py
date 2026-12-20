@@ -472,10 +472,31 @@ class BNADataStore:
         *,
         cache_only: bool = False,
     ) -> None:
-        """Clear file(s) from a SourceAdapter."""
-        await self.cache.delete_async(source.subpath)
-        if not cache_only:
-            await self.store.delete_async(source.subpath)
+        """
+        Delete every object stored under the sub-directory of a source.
+
+        Parameters:
+            source: the source to clear.
+            cache_only: leave the data store as it is.
+
+        Example:
+            >>> import asyncio, pathlib, tempfile
+            >>> from obstore.store import MemoryStore
+            >>> data_dir = pathlib.Path(tempfile.mkdtemp())
+            >>> store = BNADataStore(data_dir, CacheType.NONE)
+            >>> store.cache = MemoryStore()
+            >>> asyncio.run(store.put_to_cache("osm/region.osm.pbf", b"pbf"))
+            >>> source = datasource.OSMAdapter("all")
+            >>> asyncio.run(store.clear_source(source, cache_only=True))
+            >>> store.is_cached("osm/region.osm.pbf")
+            False
+        """
+        stores = [self.cache] if cache_only else [self.cache, self.store]
+        for store in stores:
+            # A sub-directory is a prefix, not an object: deleting it directly
+            # does nothing or fails, depending on the store.
+            objects = await store.list(prefix=str(source.subpath)).collect_async()
+            await store.delete_async([meta["path"] for meta in objects])
 
     async def put(
         self,
