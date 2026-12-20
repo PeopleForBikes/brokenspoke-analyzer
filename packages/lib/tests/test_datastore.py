@@ -15,12 +15,16 @@ from typing import (
 import geopandas
 import pytest
 from obstore import exceptions as obstore_exceptions
-from obstore.store import MemoryStore
+from obstore.store import (
+    LocalStore,
+    MemoryStore,
+)
 from shapely.geometry import box
 
 from bna.lib import (
     datastore,
 )
+from bna.lib.core import datasource
 
 if TYPE_CHECKING:
     from collections.abc import (
@@ -29,6 +33,7 @@ if TYPE_CHECKING:
     )
 
     import aiohttp
+    from obstore.store import ObjectStore
 
 
 class DummyContent:
@@ -577,3 +582,73 @@ async def test_city_boundaries_in_a_read_only_cache(
         )
 
     assert cache_entries(read_only_cache) == ["census", "census/cached.txt"]
+
+
+# ------------------------------------------------------------------------------
+# clear_source: delete what a source stored, and nothing else.
+# ------------------------------------------------------------------------------
+OSM_OBJECTS = ["osm/a.osm.pbf", "osm/sub/b.osm.pbf"]
+OTHER_OBJECTS = ["census/d", "osm-other/c"]
+
+
+def stored_objects(store: ObjectStore) -> list[str]:
+    """List the paths of every object of a store."""
+    return sorted(meta["path"] for meta in store.list().collect())
+
+
+@pytest.fixture(params=["memory", "local"])
+def clearable_store(
+    request: pytest.FixtureRequest, stores: tuple[pathlib.Path, pathlib.Path]
+) -> datastore.BNADataStore:
+    """
+    Create a datastore whose cache and data stores are in memory, or local.
+
+    Both kinds matter: deleting a prefix as if it were an object does nothing in
+    a memory store, and raises an error in a local one.
+    """
+    bna_store = custom_store(*stores)
+    if request.param == "memory":
+        bna_store.cache, bna_store.store = MemoryStore(), MemoryStore()
+    else:
+        assert isinstance(bna_store.cache, LocalStore)
+        assert isinstance(bna_store.store, LocalStore)
+    return bna_store
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cache_only", [False, True])
+async def test_clear_source_deletes_only_the_objects_of_the_source(
+    clearable_store: datastore.BNADataStore, *, cache_only: bool
+) -> None:
+    """Ensure the source is cleared, in the data store only when asked to."""
+    everything = sorted(OSM_OBJECTS + OTHER_OBJECTS)
+    for store in (clearable_store.cache, clearable_store.store):
+        for path in everything:
+            store.put(path, b"x")
+
+    await clearable_store.clear_source(
+        datasource.OSMAdapter("all"), cache_only=cache_only
+    )
+
+    assert stored_objects(clearable_store.cache) == OTHER_OBJECTS
+    assert stored_objects(clearable_store.store) == (
+        everything if cache_only else OTHER_OBJECTS
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cache_only", [False, True])
+async def test_clear_source_with_nothing_stored_does_nothing(
+    clearable_store: datastore.BNADataStore, *, cache_only: bool
+) -> None:
+    """Ensure clearing a source that stored nothing succeeds."""
+    for store in (clearable_store.cache, clearable_store.store):
+        for path in OTHER_OBJECTS:
+            store.put(path, b"x")
+
+    await clearable_store.clear_source(
+        datasource.OSMAdapter("all"), cache_only=cache_only
+    )
+
+    assert stored_objects(clearable_store.cache) == OTHER_OBJECTS
+    assert stored_objects(clearable_store.store) == OTHER_OBJECTS
