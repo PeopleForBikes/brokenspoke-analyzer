@@ -119,11 +119,11 @@ def resolve_fips_code(country: str, region: str | None, fips_code: str) -> str:
             raise ValueError(f"FIPS code must be 1 to 7 digits, got {fips_code!r}")
         if normalized_fips == DEFAULT_CITY_FIPS_CODE:
             raise ValueError("a FIPS code is required for US cities")
-        _, state_fips = analysis.state_info(region)
-        if region and not normalized_fips.startswith(state_fips):
+        state_abbrev, state_fips = analysis.state_info(region)
+        if not normalized_fips.startswith(state_fips):
             raise ValueError(
                 f"{normalized_fips!r} has state FIPS prefix {normalized_fips[:2]!r}, "
-                f"which does not match the {region.title()} prefix {state_fips!r}"
+                f"which does not match the {state_abbrev} prefix {state_fips!r}"
             )
 
     return normalized_fips

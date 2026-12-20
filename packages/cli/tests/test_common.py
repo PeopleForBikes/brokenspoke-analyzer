@@ -257,19 +257,21 @@ def test_resolve_fips_code_rejects_invalid_us_codes(value: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("region", "value", "prefix", "state_fips"),
+    ("region", "value", "prefix", "state_fips", "state_abbrev"),
     [
-        pytest.param("arizona", "3570670", "35", "04", id="New Mexico code in Arizona"),
         pytest.param(
-            "new mexico", "0423620", "04", "35", id="Arizona code in New Mexico"
+            "arizona", "3570670", "35", "04", "AZ", id="New Mexico code in Arizona"
         ),
-        pytest.param("new mexico", "3", "00", "35", id="padded 1 digit"),
-        pytest.param("new mexico", "35", "00", "35", id="padded state code only"),
-        pytest.param("new mexico", "350000", "03", "35", id="padded 6 digits"),
+        pytest.param(
+            "new mexico", "0423620", "04", "35", "NM", id="Arizona code in New Mexico"
+        ),
+        pytest.param("new mexico", "3", "00", "35", "NM", id="padded 1 digit"),
+        pytest.param("new mexico", "35", "00", "35", "NM", id="padded state code only"),
+        pytest.param("new mexico", "350000", "03", "35", "NM", id="padded 6 digits"),
     ],
 )
 def test_resolve_fips_code_rejects_a_code_from_another_state(
-    region: str, value: str, prefix: str, state_fips: str
+    region: str, value: str, prefix: str, state_fips: str, state_abbrev: str
 ) -> None:
     """Ensure a US city's FIPS code must start with its state's FIPS code."""
     padded = value.zfill(7)
@@ -277,7 +279,7 @@ def test_resolve_fips_code_rejects_a_code_from_another_state(
         ValueError,
         match=(
             f"^{padded!r} has state FIPS prefix {prefix!r}, "
-            f"which does not match the {region.title()} prefix {state_fips!r}$"
+            f"which does not match the {state_abbrev} prefix {state_fips!r}$"
         ),
     ):
         common.resolve_fips_code("usa", region, value)
@@ -474,13 +476,17 @@ def test_fips_code_requires_the_code_of_us_cities(
 
 
 @pytest.mark.parametrize(
-    ("region", "value", "prefix", "state_fips"),
+    ("region", "value", "prefix", "state_fips", "state_abbrev"),
     [
-        pytest.param("arizona", "3570670", "35", "04", id="New Mexico in Arizona"),
-        pytest.param("new mexico", "0423620", "04", "35", id="Arizona in New Mexico"),
-        pytest.param("new mexico", "3", "00", "35", id="padded 1 digit"),
-        pytest.param("new mexico", "35", "00", "35", id="padded state code only"),
-        pytest.param("new mexico", "350000", "03", "35", id="padded 6 digits"),
+        pytest.param(
+            "arizona", "3570670", "35", "04", "AZ", id="New Mexico in Arizona"
+        ),
+        pytest.param(
+            "new mexico", "0423620", "04", "35", "NM", id="Arizona in New Mexico"
+        ),
+        pytest.param("new mexico", "3", "00", "35", "NM", id="padded 1 digit"),
+        pytest.param("new mexico", "35", "00", "35", "NM", id="padded state code only"),
+        pytest.param("new mexico", "350000", "03", "35", "NM", id="padded 6 digits"),
     ],
 )
 def test_fips_code_rejects_a_code_from_another_state(
@@ -489,6 +495,7 @@ def test_fips_code_rejects_a_code_from_another_state(
     value: str,
     prefix: str,
     state_fips: str,
+    state_abbrev: str,
 ) -> None:
     """Ensure a US city's FIPS code must start with its state's FIPS code."""
     ctx.params = {"country": "usa", "region": region}
@@ -497,7 +504,7 @@ def test_fips_code_rejects_a_code_from_another_state(
         typer.BadParameter,
         match=(
             f"^{padded!r} has state FIPS prefix {prefix!r}, "
-            f"which does not match the {region.title()} prefix {state_fips!r}$"
+            f"which does not match the {state_abbrev} prefix {state_fips!r}$"
         ),
     ):
         common._resolve_fips_code_from_cli(ctx, value)
@@ -650,7 +657,7 @@ def test_cli_callbacks_run_in_order(
         ),
         pytest.param(
             ["usa", "new mexico", "0423620"],
-            "does not match the New Mexico prefix '35'",
+            "does not match the NM prefix '35'",
             id="code from another state",
         ),
         pytest.param(
