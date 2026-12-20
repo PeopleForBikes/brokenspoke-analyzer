@@ -54,6 +54,29 @@ import us
 
 ClearOsm = Annotated[bool, typer.Option(help="Delete OSM data before upload.")]
 
+# Regions with known issues, ambiguities or overlap.
+SKIPPED_OSM_REGIONS = frozenset(
+    {
+        "canada",
+        "costa-rica",
+        "east-timor",
+        "el-salvador",
+        "france",
+        "germany",
+        "ile-de-clipperton",
+        "pitcairn-islands",
+        "polynesie-francaise",
+        "russia",
+        "us-midwest",
+        "us-northeast",
+        "us-pacific",
+        "us-south",
+        "us-west",
+        "usa",
+        "wallis-et-futuna",
+    }
+)
+
 app = typer.Typer(no_args_is_help=True)
 
 
@@ -72,13 +95,86 @@ def callback(
     """Pre-populate the analyzer cache, locally or in S3."""
 
 
+def list_osm_regions() -> list[str]:
+    """
+    List the OSM regions known to `pyrosm`, without duplicates.
+
+    Some are not downloaded: see `SKIPPED_OSM_REGIONS`.
+
+    Returns:
+        The names of the regions, as given to the analyzer.
+
+    Example:
+        >>> "delaware" in list_osm_regions()
+        True
+    """
+    regions = chain.from_iterable(data.available["regions"].values())  # ty:ignore[missing-union-attribute]
+    subregions = chain.from_iterable(data.available["subregions"].values())  # ty:ignore[missing-union-attribute]
+    return list(dict.fromkeys(chain(regions, map(str.lower, subregions))))
+
+
+async def download_osm_regions(
+    bna_store: datastore.BNADataStore,
+    session: aiohttp.ClientSession,
+    *,
+    cache_only: bool = True,
+) -> list[str]:
+    """
+    Download every OSM region, going on with the next one when one fails.
+
+    Parameters:
+        bna_store: the store to download the regions into.
+        session: the HTTP session used for downloads.
+        cache_only: only fill the cache, and leave the data store as it is.
+
+    Returns:
+        The names of the regions which could not be downloaded.
+    """
+    console = rich.get_console()
+    osm_regions = list_osm_regions()
+    failed_regions: list[str] = []
+    for i, region in enumerate(osm_regions):
+        with console.status(
+            f"[{i + 1}/{len(osm_regions)}] Processing OSM {region}",
+        ):
+            console.log(f"Downloading OSM data for {region}")
+
+            # Skip regions with known issues, ambiguities or overlap.
+            if region in SKIPPED_OSM_REGIONS:
+                console.log(f"Skipping {region} due to ambiguity/issues/overlap")
+                continue
+
+            # Fetch the region file.
+            try:
+                await bna_store.download_osm_data(
+                    session,
+                    region,
+                    cache_only=cache_only,
+                )
+            except asyncio.TimeoutError as e:  # noqa: UP041
+                console.log(f"Timeout downloading OSM data for {region}: {e}")
+                failed_regions.append(region)
+            except (ValueError, aiohttp.ClientError) as e:
+                console.log(f"Error downloading OSM data for {region}: {e}")
+                failed_regions.append(region)
+    return failed_regions
+
+
 async def _run_downloads(
     bna_store: datastore.BNADataStore,
     *,
     cache_only: bool = True,
     clear_osm: bool = False,
 ) -> None:
-    """Run the download pipeline using the provided BNADataStore."""
+    """
+    Run the download pipeline using the provided BNADataStore.
+
+    An OSM region which cannot be downloaded does not stop the others.
+
+    Raises:
+        typer.Exit: with the code 1, once everything else was downloaded, if
+            some OSM regions are missing from the cache.
+    """
     console = rich.get_console()
 
     async with downloader.create_session() as session:
@@ -143,69 +239,17 @@ async def _run_downloads(
                 datasource.OSMAdapter("all"), cache_only=cache_only
             )
 
-        # Build the list of regions to download.
-        osm_regions = []
-        osm_regions.extend(chain.from_iterable(data.available["regions"].values()))  # ty:ignore[missing-union-attribute]
-        osm_regions.extend(
-            map(
-                str.lower,
-                chain.from_iterable(data.available["subregions"].values()),  # ty:ignore[missing-union-attribute]
-            )
-        )
-        osm_regions.extend(
-            [
-                "germany/berlin",
-                "germany/bremen",
-                "germany/hamburg",
-                "great_britain/bristol",
-                "netherlands/groningen",
-                "netherlands/utrecht",
-                "usa/georgia",
-            ]
+        failed_regions = await download_osm_regions(
+            bna_store, session, cache_only=cache_only
         )
 
-        # Fetch the region files.
-        for i, region in enumerate(osm_regions):
-            with console.status(
-                f"[{i + 1}/{len(osm_regions)}] Processing OSM {region}",
-            ):
-                console.log(f"Downloading OSM data for {region}")
-
-                # Skip regions with known issues, ambiguities or overlap.
-                if region in {
-                    "canada",
-                    "costa-rica",
-                    "east-timor",
-                    "el-salvador",
-                    "france",
-                    "georgia",
-                    "germany",
-                    "ile-de-clipperton",
-                    "pitcairn-islands",
-                    "polynesie-francaise",
-                    "russia",
-                    "us-midwest",
-                    "us-northeast",
-                    "us-pacific",
-                    "us-south",
-                    "us-west",
-                    "usa",
-                    "wallis-et-futuna",
-                }:
-                    console.log(f"Skipping {region} due to ambiguity/issues/overlap")
-                    continue
-
-                # Fetch the region file.
-                try:
-                    await bna_store.download_osm_data(
-                        session,
-                        region,
-                        cache_only=cache_only,
-                    )
-                except asyncio.TimeoutError as e:  # noqa: UP041
-                    console.log(f"Timeout downloading OSM data for {region}: {e}")
-                except (ValueError, aiohttp.ClientResponseError) as e:
-                    console.log(f"Error downloading OSM data for {region}: {e}")
+    # The cache is incomplete, all the more so when it was cleared first.
+    if failed_regions:
+        console.print(
+            f"{len(failed_regions)} OSM region(s) missing from the cache: "
+            f"{', '.join(failed_regions)}"
+        )
+        raise typer.Exit(code=1)
 
 
 def _build_store(mirror: str | None) -> datastore.BNADataStore:
