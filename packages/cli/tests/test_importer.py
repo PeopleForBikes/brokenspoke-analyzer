@@ -8,6 +8,7 @@ from typing import (
     Any,
 )
 
+import click
 import pytest
 from typer.testing import CliRunner
 
@@ -301,7 +302,7 @@ def test_import_all_rejects_an_invalid_fips_code(
         env={"DATABASE_URL": DATABASE_URL},
     )
     assert result.exit_code == 2, result.output
-    assert message in " ".join(result.output.replace("│", " ").split())
+    assert message in " ".join(click.unstyle(result.output).replace("│", " ").split())
     assert not all_wrapper_calls
 
 
@@ -366,7 +367,7 @@ def test_import_requires_the_fips_code_of_a_us_city(
     )
     assert result.exit_code == 2, result.output
     assert "a FIPS code is required for US cities" in " ".join(
-        result.output.replace("│", " ").split()
+        click.unstyle(result.output).replace("│", " ").split()
     )
     assert not all_wrapper_calls
     assert not osm_wrapper_calls

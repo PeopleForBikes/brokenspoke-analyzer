@@ -8,6 +8,7 @@ from typing import (
 )
 from unittest.mock import MagicMock
 
+import click
 import pytest
 from typer.testing import CliRunner
 
@@ -88,6 +89,6 @@ def test_compose_requires_the_fips_code_of_a_us_city(
 
     assert result.exit_code == 2, result.output
     assert "a FIPS code is required for US cities" in " ".join(
-        result.output.replace("│", " ").split()
+        click.unstyle(result.output).replace("│", " ").split()
     )
     assert run_calls == []

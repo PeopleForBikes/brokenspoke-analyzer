@@ -2,6 +2,7 @@
 
 from unittest.mock import MagicMock
 
+import click
 import pytest
 import typer
 from typer.testing import CliRunner
@@ -683,4 +684,4 @@ def test_cli_callbacks_report_invalid_input(
     """Ensure invalid region and FIPS code inputs fail with a clear message."""
     result = runner.invoke(app, args)
     assert result.exit_code == 2
-    assert message in result.output
+    assert message in " ".join(click.unstyle(result.output).replace("│", " ").split())
