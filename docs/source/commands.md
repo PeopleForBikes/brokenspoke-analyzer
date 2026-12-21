@@ -287,11 +287,6 @@ bna import all "united states" "santa rosa" "new mexico" 3570670 --data-dir data
 
 #### options
 
-- `--buffer` _buffer_
-  - Define the buffer area
-
-    Defaults to 2680.
-
 - `--city-speed-limit` _city-speed-limit_
   - Override the default city speed limit (in mph), at least 1.
 
@@ -331,11 +326,6 @@ bna import jobs [OPTIONS] STATE_ABBREVIATION
 ```
 
 #### options
-
-- `--buffer` _buffer_
-  - Define the buffer area
-
-    Defaults to 2680.
 
 - `--data-dir` _data-dir_
   - Directory where the files to import are located.
