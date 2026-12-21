@@ -12,10 +12,9 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
 ## Tasks
 
 - [ ] 1. Branch
-  - Rebase the spec branch `issues/1350/hybrid-detour` onto the current
-    `issues/1353/low-stress-only-code` (its last two commits were rewritten
-    since the spike started).
-  - Create `issues/1350/hybrid-detour-code` from it.
+  - Wait until #1396 (spec 0001's code) has merged into `main`: the rule changes
+    the lines it changed.
+  - Create `issues/1350/hybrid-detour-code` from the current `main`.
 
 - [ ] 2. Settings for the detour rule
   - [ ] 2.1 Add the `Detour` dataclass (`max_ratio: float = 1.25`,
@@ -55,10 +54,10 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
 - [ ] 5. Check on real cities (Grace, in her terminal)
   - [ ] 5.1 Start the database and check that `DATABASE_URL` points to it (the
         repository's `.env` is read by `bna-bench`).
-  - [ ] 5.2 For each test city, one `bna-bench run --baseline <baseline> …` call
-        with `--runs 1` (commands in design, Testing Strategy): Sisters, OR
-        (4167950), Bend, OR (4105800), Bellingham, WA (5305280), Pittsburgh, PA
-        (4261000). Exit code 1 (`differs`) is expected; 2 fails the check.
+  - [ ] 5.2 For each test city, one `bna-bench run …` call with `--runs 1`
+        (commands in design, Testing Strategy): Sisters, OR (4167950), Bend, OR
+        (4105800), Bellingham, WA (5305280), Pittsburgh, PA (4261000). Exit code
+        1 (`differs`) is expected; 2 fails the check.
     - _Requirements: 3.1_
   - [ ] 5.3 Run the export checks of the design on each run folder: properties
         1–5, each count 0.
@@ -82,15 +81,14 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
   - `just ci` passes again after the CHANGELOG entry.
   - Every check of task 5 passed, or each failure is explained in the pull
     request description.
-  - The pull request is opened as a draft, stacked on the spec pull request
-    (branch `issues/1350/hybrid-detour`), or on `main` once it has merged.
+  - The pull request is opened as a draft against `main`.
 
 ## Notes
 
-- **Baseline**: `<baseline>` in task 5 is `issues/1353/low-stress-only-code`, or
-  `main` once #1396 has merged. It must be an ancestor of the code branch
-  (`packages/bench/src/bna/bench/main.py:237-239`), so redo task 1's rebase if
-  #1396 changes again.
+- **Baseline**: `main`, which holds #1396 by then. `bna-bench` needs the
+  baseline to be an ancestor of the code branch
+  (`packages/bench/src/bna/bench/main.py:237-239`): if `main` moves on before
+  task 5, rebase the code branch onto it (0001 `findings.md` §2.1).
 - **Check the exports, not the database**: a `bna-bench` run leaves only the
   last analysed ref's tables in the database (0001 `findings.md` §2.3).
 - **Expect differences from the spike's numbers**: `bna-bench` reads fresh

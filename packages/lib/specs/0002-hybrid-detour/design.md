@@ -158,11 +158,10 @@ side.
 
 ## Integration
 
-- **Stacked on spec 0001** (#1396): the rule assumes its pairs (no shared-road
-  shortcut, self-pairs always low stress). The code branch
-  `issues/1350/hybrid-detour-code` starts from the spec branch
-  `issues/1350/hybrid-detour`, which is rebased onto the current
-  `issues/1353/low-stress-only-code` first.
+- **After spec 0001** (#1396): the rule assumes its pairs (no shared-road
+  shortcut, self-pairs always low stress) and changes the lines it changed. The
+  code branch `issues/1350/hybrid-detour-code` starts from `main` once #1396 has
+  merged; the spec itself goes to `main` on its own, like spec 0001's (#1394).
 - **Unchanged readers**: the access and score scripts read `low_stress` as
   before; the exporter writes the same columns
   (`packages/lib/src/bna/lib/core/exporter.py:73`).
@@ -187,19 +186,18 @@ property queries below (0001 `findings.md` §2.2).
 **Acceptance on real cities** (Requirement 3). Grace runs this in her own
 terminal: `bna-bench run` needs a database started by a person, and the sandbox
 blocks Docker and the Census hosts. One city per call, `--runs 1`, against the
-baseline branch:
+baseline `main` (the default):
 
 ```bash
-B=issues/1353/low-stress-only-code   # or main once #1396 has merged
-uv run bna-bench run --baseline $B issues/1350/hybrid-detour-code 'united states' sisters oregon 4167950
-uv run bna-bench run --baseline $B issues/1350/hybrid-detour-code 'united states' bend oregon 4105800
-uv run bna-bench run --baseline $B issues/1350/hybrid-detour-code 'united states' bellingham washington 5305280
-uv run bna-bench run --baseline $B issues/1350/hybrid-detour-code 'united states' pittsburgh pennsylvania 4261000
+uv run bna-bench run issues/1350/hybrid-detour-code 'united states' sisters oregon 4167950
+uv run bna-bench run issues/1350/hybrid-detour-code 'united states' bend oregon 4105800
+uv run bna-bench run issues/1350/hybrid-detour-code 'united states' bellingham washington 5305280
+uv run bna-bench run issues/1350/hybrid-detour-code 'united states' pittsburgh pennsylvania 4261000
 ```
 
-- `--baseline` must be an ancestor of the branch
+- The baseline must be an ancestor of the branch
   (`packages/bench/src/bna/bench/main.py:237-239`), so rebase the code branch
-  onto the current baseline before running (0001 `findings.md` §2.1).
+  onto the current `main` before running (0001 `findings.md` §2.1).
 - Both refs read the same prepared inputs, as the learning
   `specs/learnings/data-issues/compare-exports-only-on-identical-inputs.md`
   requires. `bna-bench` handles this itself.
@@ -275,7 +273,7 @@ request is opened (Requirement 3.8).
   rural towns don't move (spike §5.2, §5.7). The next City Ratings batch should
   explain this; that is outside this feature.
 - No migration and no configuration: the defaults are the agreed values.
-- Spec 0001 must merge first, or be merged with it.
+- Spec 0001 (#1396) merges first.
 
 ## Dependencies
 

@@ -65,8 +65,8 @@ changes only the detour test that a real low-stress route must pass.
   maximum ratio **or** its extra length is at most the maximum extra length.
 - **Test city**: one of Sisters, OR (FIPS 4167950); Bend, OR (4105800);
   Bellingham, WA (5305280); Pittsburgh, PA (4261000).
-- **Baseline**: the code of spec 0001, branch `issues/1353/low-stress-only-code`
-  (pull request #1396), or `main` once #1396 has merged.
+- **Baseline**: `main` after the code of spec 0001 (pull request #1396) has
+  merged.
 
 ## Requirements
 
