@@ -26,7 +26,8 @@ changes only the detour test that a real low-stress route must pass.
   connectivity step.
 - Two named settings for the rule's thresholds: the detour ratio (1.25) and the
   extra length (250 m).
-- Checking the change with `bna-bench` on four cities.
+- Checking the change with `bna-bench` on the four spike cities and on the
+  cities of the repository's `bna-bench` acceptance check.
 - A CHANGELOG entry.
 
 **Out of scope**:
@@ -63,10 +64,14 @@ changes only the detour test that a real low-stress route must pass.
 - **Detour ratio**: low-stress cost divided by shortest cost.
 - **Hybrid detour rule**: a pair passes when its detour ratio is at most the
   maximum ratio **or** its extra length is at most the maximum extra length.
-- **Test city**: one of Sisters, OR (FIPS 4167950); Bend, OR (4105800);
+- **Spike city**: one of Sisters, OR (FIPS 4167950); Bend, OR (4105800);
   Bellingham, WA (5305280); Pittsburgh, PA (4261000).
-- **Baseline**: `main` after the code of spec 0001 (pull request #1396) has
-  merged.
+- **Acceptance city**: a city of `integration/e2e-cities-XS.csv` or
+  `integration/e2e-cities-S.csv`, the lists of the `bna-bench` acceptance check
+  in `CLAUDE.md`.
+- **Test city**: a spike city or an acceptance city.
+- **Baseline**: the merge base of `main` and the code branch. It holds the code
+  of spec 0001 (pull request #1396, merged on 2026-12-22).
 
 ## Requirements
 
@@ -112,8 +117,8 @@ one place and can be tuned without editing SQL.
 ### Requirement 3: Check the change on real cities
 
 **User Story:** As a BNA maintainer, I want the change compared against the
-baseline on four cities, so that the review rests on measured results rather
-than on the spike's numbers alone.
+baseline on the spike cities and on the acceptance cities, so that the review
+rests on measured results rather than on the spike's numbers alone.
 
 #### Acceptance Criteria
 
@@ -132,7 +137,7 @@ than on the spike's numbers alone.
    be `low_stress`.
 6. WHEN the branch's analysis of a test city has finished, its overall score
    SHALL be at least the baseline's.
-7. WHEN the branch's analysis of a test city has finished, its gain over the
+7. WHEN the branch's analysis of a spike city has finished, its gain over the
    baseline SHALL be within 1 point of the spike's gain for that city (spike
    §5.7: Sisters +1.77, Bend +1.31, Bellingham +1.43, Pittsburgh +1.55).
 8. IF a check of 3.2 to 3.7 fails, THEN the failing pairs or scores SHALL be
@@ -140,6 +145,12 @@ than on the spike's numbers alone.
 
 The spike's numbers are a reference, not an exact expected result: `bna-bench`
 downloads fresh inputs, so the networks may differ from the spike's.
+
+The acceptance check of `CLAUDE.md` passes only when every file is `SAME`. This
+feature changes `low_stress` labels and scores on purpose, so `DIFFERS` (exit
+code 1) is the expected result in a city with a street grid, and `SAME` (exit
+code 0) in a city where no pair changes. Criteria 3.1 to 3.6 replace its pass
+rule for this feature.
 
 ### Requirement 4: Record the change
 

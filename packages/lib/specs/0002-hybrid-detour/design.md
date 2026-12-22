@@ -159,9 +159,10 @@ side.
 ## Integration
 
 - **After spec 0001** (#1396): the rule assumes its pairs (no shared-road
-  shortcut, self-pairs always low stress) and changes the lines it changed. The
-  code branch `issues/1350/hybrid-detour-code` starts from `main` once #1396 has
-  merged; the spec itself goes to `main` on its own, like spec 0001's (#1394).
+  shortcut, self-pairs always low stress) and changes the lines it changed.
+  #1396 merged on 2026-12-22, so the code branch
+  `issues/1350/hybrid-detour-code` starts from the current `main`; the spec
+  itself goes to `main` on its own, like spec 0001's (#1394).
 - **Unchanged readers**: the access and score scripts read `low_stress` as
   before; the exporter writes the same columns
   (`packages/lib/src/bna/lib/core/exporter.py:73`).
@@ -185,23 +186,39 @@ property queries below (0001 `findings.md` §2.2).
 
 **Acceptance on real cities** (Requirement 3). Grace runs this in her own
 terminal: `bna-bench run` needs a database started by a person, and the sandbox
-blocks Docker and the Census hosts. One city per call, `--runs 1`, against the
-baseline `main` (the default):
+blocks Docker. The commands follow the `bna-bench` acceptance check of
+`CLAUDE.md`: the baseline is the merge base of `main` and the branch, and every
+command reads the `.env` of the main checkout. First the acceptance cities, as
+the check runs them (about 30 minutes):
 
 ```bash
-uv run bna-bench run issues/1350/hybrid-detour-code 'united states' sisters oregon 4167950
-uv run bna-bench run issues/1350/hybrid-detour-code 'united states' bend oregon 4105800
-uv run bna-bench run issues/1350/hybrid-detour-code 'united states' bellingham washington 5305280
-uv run bna-bench run issues/1350/hybrid-detour-code 'united states' pittsburgh pennsylvania 4261000
+branch=issues/1350/hybrid-detour-code
+base="$(git merge-base main "$branch")"
+env_file="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.env"
+uv run --env-file "$env_file" bna-bench run "$branch" --baseline "$base" \
+  --cities integration/e2e-cities-XS.csv --format markdown
+uv run --env-file "$env_file" bna-bench run "$branch" --baseline "$base" \
+  --cities integration/e2e-cities-S.csv --format markdown
 ```
 
-- The baseline must be an ancestor of the branch
-  (`packages/bench/src/bna/bench/main.py:237-239`), so rebase the code branch
-  onto the current `main` before running (0001 `findings.md` §2.1).
+Then the spike cities, one per call, in the same shell:
+
+```bash
+uv run --env-file "$env_file" bna-bench run "$branch" --baseline "$base" 'united states' sisters oregon 4167950
+uv run --env-file "$env_file" bna-bench run "$branch" --baseline "$base" 'united states' bend oregon 4105800
+uv run --env-file "$env_file" bna-bench run "$branch" --baseline "$base" 'united states' bellingham washington 5305280
+uv run --env-file "$env_file" bna-bench run "$branch" --baseline "$base" 'united states' pittsburgh pennsylvania 4261000
+```
+
+- The merge base is always an ancestor of the branch, which `bna-bench` requires
+  (`packages/bench/src/bna/bench/trees.py:103`), so the code branch needs no
+  rebase when `main` moves on.
 - Both refs read the same prepared inputs, as the learning
   `specs/learnings/data-issues/compare-exports-only-on-identical-inputs.md`
   requires. `bna-bench` handles this itself.
-- Exit code 1 (`differs`) is expected. Exit code 2 fails Requirement 3.1.
+- Exit code 1 (`differs`) is expected, and 0 (`same`) in a city where no pair
+  changes. Exit code 2 is read as `CLAUDE.md` says: a failed candidate analysis
+  fails Requirement 3.1, once `candidate.log` rules out a lost connection.
 - Pittsburgh takes about 75 minutes per ref.
 
 **Checks on the exports.** Each run folder keeps both refs' exports under
@@ -262,10 +279,11 @@ candidate. All three must be 0.
 
 **Scores** (Requirements 3.6, 3.7): from the `score_id = 'overall_score'` row of
 `neighborhood_overall_scores` (`score_normalized`) in both exports, the
-candidate must be at least the baseline, and the gain within 1 point of the
-spike's (Sisters +1.77, Bend +1.31, Bellingham +1.43, Pittsburgh +1.55). Any
-failed check is written up, with the failing pairs or scores, before the pull
-request is opened (Requirement 3.8).
+candidate must be at least the baseline in every test city. In the spike cities,
+the gain must also be within 1 point of the spike's (Sisters +1.77, Bend +1.31,
+Bellingham +1.43, Pittsburgh +1.55); the acceptance cities have no spike number.
+Any failed check is written up, with the failing pairs or scores, before the
+pull request is opened (Requirement 3.8).
 
 ## Deployment Considerations
 
@@ -273,7 +291,7 @@ request is opened (Requirement 3.8).
   rural towns don't move (spike §5.2, §5.7). The next City Ratings batch should
   explain this; that is outside this feature.
 - No migration and no configuration: the defaults are the agreed values.
-- Spec 0001 (#1396) merges first.
+- Spec 0001 (#1396) merged first, on 2026-12-22.
 
 ## Dependencies
 

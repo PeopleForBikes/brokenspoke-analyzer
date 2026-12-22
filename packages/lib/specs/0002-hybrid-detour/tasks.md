@@ -12,8 +12,8 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
 ## Tasks
 
 - [ ] 1. Branch
-  - Wait until #1396 (spec 0001's code) has merged into `main`: the rule changes
-    the lines it changed.
+  - #1396 (spec 0001's code), whose lines the rule changes, merged into `main`
+    on 2026-12-22.
   - Create `issues/1350/hybrid-detour-code` from the current `main`.
 
 - [ ] 2. Settings for the detour rule
@@ -54,16 +54,19 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
 - [ ] 5. Check on real cities (Grace, in her terminal)
   - [ ] 5.1 Start the database and check that `DATABASE_URL` points to it (the
         repository's `.env` is read by `bna-bench`).
-  - [ ] 5.2 For each test city, one `bna-bench run …` call with `--runs 1`
-        (commands in design, Testing Strategy): Sisters, OR (4167950), Bend, OR
-        (4105800), Bellingham, WA (5305280), Pittsburgh, PA (4261000). Exit code
-        1 (`differs`) is expected; 2 fails the check.
+  - [ ] 5.2 Run `bna-bench` against the merge base with `main` (commands in
+        design, Testing Strategy): once on `integration/e2e-cities-XS.csv` and
+        once on `integration/e2e-cities-S.csv`, then one call per spike city:
+        Sisters, OR (4167950), Bend, OR (4105800), Bellingham, WA (5305280),
+        Pittsburgh, PA (4261000). Exit code 1 (`differs`) or 0 (`same`) is
+        expected; a failed candidate analysis fails the check.
     - _Requirements: 3.1_
   - [ ] 5.3 Run the export checks of the design on each run folder: properties
         1–5, each count 0.
     - _Requirements: 3.2, 3.3, 3.4, 3.5, 1.5_
   - [ ] 5.4 Compare the overall scores of both refs: the candidate is at least
-        the baseline, and its gain is within 1 point of the spike's.
+        the baseline in every city, and in the spike cities its gain is within 1
+        point of the spike's.
     - _Requirements: 3.6, 3.7_
   - [ ] 5.5 Write down, for each city, both refs' overall scores and low-stress
         pair counts, and any failing check with its pairs and an explanation.
@@ -85,10 +88,14 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
 
 ## Notes
 
-- **Baseline**: `main`, which holds #1396 by then. `bna-bench` needs the
-  baseline to be an ancestor of the code branch
-  (`packages/bench/src/bna/bench/main.py:237-239`): if `main` moves on before
-  task 5, rebase the code branch onto it (0001 `findings.md` §2.1).
+- **Baseline**: the merge base of `main` and the code branch, as in the
+  `bna-bench` acceptance check of `CLAUDE.md`. It is always an ancestor of the
+  branch, which `bna-bench` requires
+  (`packages/bench/src/bna/bench/trees.py:103`), so the branch needs no rebase
+  when `main` moves on.
+- **The acceptance check says `DIFFERS`**: it passes only when every file is
+  `SAME`, but this feature changes labels and scores on purpose. Properties 1–5
+  and the score checks decide instead (requirements, Requirement 3).
 - **Check the exports, not the database**: a `bna-bench` run leaves only the
   last analysed ref's tables in the database (0001 `findings.md` §2.3).
 - **Expect differences from the spike's numbers**: `bna-bench` reads fresh
