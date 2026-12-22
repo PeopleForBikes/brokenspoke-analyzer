@@ -88,7 +88,9 @@ The checks of the results that an agent runs before a change is reviewed
   `DIFFERS` or `MISSING`, with the columns, the rows and the scores that
   changed. On a 2, read the report, if there is one, before concluding:
   - "the candidate analysis failed" counts against the change, since the
-    baseline passed on the same city;
+    baseline passed on the same city. First read `candidate.log`, which the
+    report names: when it shows a lost connection to the network or the
+    database, run that city again, and count the failure only if it comes back;
   - a `DIFFERS` or `MISSING` in another city still counts;
   - `the virtual environment of <branch> cannot be created` counts against the
     change, unless `trees.log`, which the error names, shows a network failure;
