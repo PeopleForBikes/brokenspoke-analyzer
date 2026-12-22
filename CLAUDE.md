@@ -68,7 +68,8 @@ The checks of the results that an agent runs before a change is reviewed
 - **Needs:**
   `uv run --env-file .env python -c "import os, sqlalchemy; sqlalchemy.create_engine(os.environ['DATABASE_URL']).connect()"`,
   which succeeds when the database answers. A person starts it with
-  `just compose-up`; run one bench at a time per database.
+  `just compose-up`; run one bench at a time per database. The bench erases any
+  analysis already loaded in that database.
 - **Run:** the commands below, where `<base>` and `<branch>` are refs of the
   local repository, since the bench fetches nothing. The baseline is their merge
   base, because the bench refuses one that is not an ancestor of the branch.
