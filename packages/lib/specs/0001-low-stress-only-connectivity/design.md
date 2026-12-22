@@ -120,7 +120,12 @@ SET road_ids = array((
         -- D2: the road enters the block, or lies mostly along it.
         AND (
             ST_Length(
-                ST_Intersection(neighborhood_census_blocks.geom, ways.geom)
+                ST_Intersection(
+                    ST_CollectionExtract(
+                        ST_MakeValid(neighborhood_census_blocks.geom), 3
+                    ),
+                    ways.geom
+                )
             ) >= :block_road_min_inside_length
             OR band.band_length
             >= :block_road_min_band_share * ST_Length(ways.geom)
@@ -131,6 +136,15 @@ SET road_ids = array((
 
 - Geometries are in the output SRID, a UTM zone (`bna.lib.utils.get_srid`), so
   lengths are in meters.
+- `ST_MakeValid` wraps the block polygon because it is the first overlay on the
+  raw block shape: the buffer's overlay always gets a valid polygon from
+  `ST_Buffer`, but nothing repairs block polygons, and an invalid one would make
+  `ST_Intersection` raise a GEOS error that stops the compute step.
+  `ST_CollectionExtract(…, 3)` keeps only the polygon parts of the result:
+  `ST_MakeValid` keeps a part that collapsed to zero width (a spike) as a line,
+  and a road lying on it would count as inside the block (8 m for an 8 m spike,
+  tested on PostGIS 3.6 with GEOS 3.13.1). A valid polygon comes back unchanged
+  (both added after review of PR #1396).
 - `ST_Intersection(block, road)` includes the parts of a road that run exactly
   on the block's outline. Such a road counts as inside, which is the intent: it
   belongs to the block.
@@ -386,16 +400,20 @@ WHERE cardinality(b.road_ids) = 0;
   value. Any failed check is written up, with the failing pairs, before the pull
   request is opened (Requirement 6.6).
 
-**Run time** (Requirement 7): one timed `bna-bench` call on Pittsburgh, after
-the acceptance runs:
+**Run time** (Requirement 7): one timed `bna-bench` call on Bend, after the
+acceptance runs:
 
 ```bash
-uv run bna-bench run --runs 2 <branch> 'united states' pittsburgh pennsylvania 4261000
+uv run bna-bench run --runs 2 <branch> 'united states' bend oregon 4105800
 ```
 
 `--runs` must be at least 2 to time, since 1 only compares. This times the
-compute step for both refs, in both orders, after a warm-up, so it takes several
-hours on Pittsburgh. Its report goes in the pull request description.
+compute step for both refs, in both orders, after a warm-up: 12 compute runs,
+each after an untimed import. Pittsburgh was planned first, but one analysis
+takes about 75 minutes there, so the timed run would take about 15 hours (Grace,
+2026-12-16). The change only touches the connectivity step, and the spike's
+timing of that step on Pittsburgh (spike §5.10) gives the large-city figure. The
+report goes in the pull request description.
 
 ## Deployment Considerations
 
@@ -403,7 +421,8 @@ hours on Pittsburgh. Its report goes in the pull request description.
 - Scores drop, sharply in small towns whose roads are almost all high stress
   (spike §5.9: 21 to 53 points). The next City Ratings batch carries the change;
   explaining it outside the CHANGELOG is out of scope.
-- The pull request is a draft and targets `main`.
+- The pull request is a draft, stacked on the spec's pull request (#1394). It
+  targets `main` once #1394 has merged.
 
 ## Dependencies
 
