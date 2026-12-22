@@ -1,9 +1,6 @@
 """Define the top-level commands."""
 
 import logging
-from importlib import (
-    metadata,
-)
 from typing import Annotated
 
 import typer
@@ -12,6 +9,7 @@ from rich.logging import RichHandler
 
 from bna.cli import (
     cache,
+    common,
     compute,
     configure,
     export,
@@ -22,7 +20,7 @@ from bna.cli import (
 )
 
 # Create the CLI app.
-app = typer.Typer()
+app = typer.Typer(no_args_is_help=True, help="Run a BNA analysis.")
 verbose = False
 
 
@@ -58,14 +56,6 @@ def _verbose_callback(value: int) -> None:
     verbose = value > 0
 
 
-def _version_callback(*, value: bool) -> None:
-    """Get the package's version."""
-    package_version = metadata.version("bna-cli")
-    if value:
-        typer.echo(f"brokenspoke-analyzer version: {package_version}")
-        raise typer.Exit
-
-
 @app.callback()
 def callback(
     version: Annotated[  # noqa: ARG001
@@ -73,7 +63,7 @@ def callback(
         typer.Option(
             "--version",
             help="Show the application's version and exit.",
-            callback=_version_callback,
+            callback=common.version_callback("bna-cli"),
         ),
     ] = None,
     verbose: Annotated[  # noqa: ARG001
