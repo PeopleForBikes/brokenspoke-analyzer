@@ -90,8 +90,10 @@ The checks of the results that an agent runs before a change is reviewed
   - "the candidate analysis failed" counts against the change, since the
     baseline passed on the same city;
   - a `DIFFERS` or `MISSING` in another city still counts;
-  - an error before the analysis, a failed `bna prepare` or a failed baseline
-    says nothing of the change.
+  - `the virtual environment of <branch> cannot be created` counts against the
+    change, unless `trees.log`, which the error names, shows a network failure;
+  - any other error before the analysis, a failed `bna prepare` or a failed
+    baseline says nothing of the change.
 - **Takes:** about 30 minutes for both files (11 cities)
 
 ## Architecture
