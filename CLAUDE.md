@@ -91,6 +91,9 @@ The checks of the results that an agent runs before a change is reviewed
     baseline passed on the same city. First read `candidate.log`, which the
     report names: when it shows a lost connection to the network or the
     database, run that city again, and count the failure only if it comes back;
+  - that failure is inconclusive when the branch also changes the prepare step
+    and `candidate.log` shows an input that is missing or in the old format,
+    since the inputs come from the baseline: say so, and leave it to a person;
   - a `DIFFERS` or `MISSING` in another city still counts;
   - `the virtual environment of <branch> cannot be created` counts against the
     change, unless `trees.log`, which the error names, shows a network failure;
