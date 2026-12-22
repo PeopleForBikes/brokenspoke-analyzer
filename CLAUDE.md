@@ -85,8 +85,9 @@ The checks of the results that an agent runs before a change is reviewed
 
 - **Read:** the exit code is 0 when every file is the same, 1 when one differs,
   and 2 when the comparison is incomplete. The report gives each file as `SAME`,
-  `DIFFERS` or `MISSING`, with the columns, the rows and the scores that
-  changed. On a 2, read the report, if there is one, before concluding:
+  `DIFFERS`, `MISSING` or `ERROR` (it cannot be parsed), with the columns, the
+  rows and the scores that changed. On a 2, read the report, if there is one,
+  before concluding:
   - "the candidate analysis failed" counts against the change, since the
     baseline passed on the same city. First read `candidate.log`, which the
     report names: when it shows a lost connection to the network or the
@@ -94,7 +95,10 @@ The checks of the results that an agent runs before a change is reviewed
   - that failure is inconclusive when the branch also changes the prepare step
     and `candidate.log` shows an input that is missing or in the old format,
     since the inputs come from the baseline: say so, and leave it to a person;
-  - a `DIFFERS` or `MISSING` in another city still counts;
+  - a `DIFFERS` or `MISSING` in another city or file still counts;
+  - an `ERROR` does not name the side at fault: open the file in the `baseline`
+    and `candidate` folders of the city, in the run folder. It counts against
+    the change only when the baseline's copy is valid;
   - `the virtual environment of <branch> cannot be created` counts against the
     change, unless `trees.log`, which the error names, shows a network failure;
   - any other error before the analysis, a failed `bna prepare` or a failed
