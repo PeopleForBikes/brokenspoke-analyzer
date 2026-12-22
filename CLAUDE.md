@@ -61,18 +61,36 @@ The checks of the results that an agent runs before a change is reviewed
 
 ### bna-bench
 
-- **Applies to:** `packages/lib/**`, `packages/cli/**`
+- **Applies to:** `packages/lib/**`, `packages/cli/**`. The bench prepares the
+  inputs once, with the baseline, so it never runs the branch's download and
+  prepare code (such as `downloader.py`, `datasource.py` and `cli/prepare.py`):
+  `SAME` says nothing about a change to it.
 - **Needs:**
   `uv run --env-file .env python -c "import os, sqlalchemy; sqlalchemy.create_engine(os.environ['DATABASE_URL']).connect()"`,
   which succeeds when the database answers. A person starts it with
   `just compose-up`; run one bench at a time per database.
-- **Run:**
-  `uv run bna-bench run <branch> --baseline <base> --cities integration/e2e-cities-XS.csv --format markdown`,
-  then the same command with `integration/e2e-cities-S.csv`
+- **Run:** the commands below, where `<base>` and `<branch>` are refs of the
+  local repository, since the bench fetches nothing. The baseline is their merge
+  base, because the bench refuses one that is not an ancestor of the branch.
+
+  ```sh
+  uv run bna-bench run <branch> \
+    --baseline "$(git merge-base <base> <branch>)" \
+    --cities integration/e2e-cities-XS.csv --format markdown
+  uv run bna-bench run <branch> \
+    --baseline "$(git merge-base <base> <branch>)" \
+    --cities integration/e2e-cities-S.csv --format markdown
+  ```
+
 - **Read:** the exit code is 0 when every file is the same, 1 when one differs,
-  and 2 when the bench failed, which says nothing of the change. The report
-  gives each file as `SAME`, `DIFFERS` or `MISSING`, with the columns, the rows
-  and the scores that changed.
+  and 2 when the comparison is incomplete. The report gives each file as `SAME`,
+  `DIFFERS` or `MISSING`, with the columns, the rows and the scores that
+  changed. On a 2, read the report, if there is one, before concluding:
+  - "the candidate analysis failed" counts against the change, since the
+    baseline passed on the same city;
+  - a `DIFFERS` or `MISSING` in another city still counts;
+  - an error before the analysis, a failed `bna prepare` or a failed baseline
+    says nothing of the change.
 - **Takes:** about 30 minutes for both files (11 cities)
 
 ## Architecture
