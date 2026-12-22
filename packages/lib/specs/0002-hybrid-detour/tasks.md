@@ -11,27 +11,30 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
 
 ## Tasks
 
-- [ ] 1. Branch
+- [x] 1. Branch
   - #1396 (spec 0001's code), whose lines the rule changes, merged into `main`
     on 2026-12-22.
-  - Create `issues/1350/hybrid-detour-code` from the current `main`.
+  - Create `issues/1350/hybrid-detour-code` from the spec branch
+    `issues/1350/hybrid-detour` (pull request #1416), which sits on `main` after
+    #1396. The spec's own files (`tasks.md`, `findings.md`) are only on that
+    branch until #1416 merges, as with spec 0001 (#1396 on #1394).
 
-- [ ] 2. Settings for the detour rule
-  - [ ] 2.1 Add the `Detour` dataclass (`max_ratio: float = 1.25`,
+- [x] 2. Settings for the detour rule
+  - [x] 2.1 Add the `Detour` dataclass (`max_ratio: float = 1.25`,
         `max_extra_length: int = 250`, each with a one-line comment) after
         `BlockRoad` in `packages/lib/src/bna/lib/core/compute.py` (design C1).
     - _Requirements: 2.1, 2.4_
-  - [ ] 2.2 In `connectivity()` (same file), create `detour = Detour()` with the
+  - [x] 2.2 In `connectivity()` (same file), create `detour = Detour()` with the
         other settings, and pass `detour_max_ratio` and
         `detour_max_extra_length` in the bind parameters of
         `connected_census_blocks.sql`.
     - _Requirements: 2.2_
-  - [ ] 2.3 Add the lint placeholders `detour_max_extra_length = 250` and
+  - [x] 2.3 Add the lint placeholders `detour_max_extra_length = 250` and
         `detour_max_ratio = 1.25` to `[tool.sqlfluff.templater.placeholder]` in
         the root `pyproject.toml`, after `default_speed`.
     - _Requirements: 2.3_
 
-- [ ] 3. Hybrid rule in `connected_census_blocks.sql`
+- [x] 3. Hybrid rule in `connected_census_blocks.sql`
   - Replace the detour test in the `WHERE` of the "set low_stress" `UPDATE` with
     the ratio **or** the extra length, both from bind parameters (design C2).
     Keep the self-pair test and the `IS NOT NULL` test.
@@ -41,7 +44,7 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
   - Run `just lint-sql`.
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
 
-- [ ] 4. Checkpoint - code complete
+- [x] 4. Checkpoint - code complete
   - `just ci` passes (lint, docs, tests, wheel check); if it trips on ignored
     files under `results/`, run its recipes one by one on tracked files (0001
     `findings.md` §1.1).
@@ -84,7 +87,8 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
   - `just ci` passes again after the CHANGELOG entry.
   - Every check of task 5 passed, or each failure is explained in the pull
     request description.
-  - The pull request is opened as a draft against `main`.
+  - The pull request is opened as a draft, stacked on #1416 (base
+    `issues/1350/hybrid-detour`), or against `main` once #1416 has merged.
 
 ## Notes
 
