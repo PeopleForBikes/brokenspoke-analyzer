@@ -65,20 +65,30 @@ The checks of the results that an agent runs before a change is reviewed
   inputs once, with the baseline, so it never runs the branch's download and
   prepare code (such as `downloader.py`, `datasource.py` and `cli/prepare.py`):
   `SAME` says nothing about a change to it.
-- **Needs:**
-  `uv run --env-file .env python -c "import os, sqlalchemy; sqlalchemy.create_engine(os.environ['DATABASE_URL']).connect()"`,
-  which succeeds when the database answers. A person starts it with
-  `just compose-up`; run one bench at a time per database. The bench erases any
-  analysis already loaded in that database.
+- **Needs:** the command below, which succeeds when the database answers.
+
+  ```sh
+  env_file="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.env"
+  uv run --env-file "$env_file" python -c \
+    "import os, sqlalchemy; sqlalchemy.create_engine(os.environ['DATABASE_URL']).connect()"
+  ```
+
+  A person starts it with `just compose-up`; run one bench at a time per
+  database. The bench erases any analysis already loaded in that database. Every
+  command reads the `.env` of the main checkout, because the file is tracked by
+  git: the worktree's copy is the committed one, and may name another database
+  than the developer's. An exported `DATABASE_URL` still wins.
+
 - **Run:** the commands below, where `<base>` and `<branch>` are refs of the
   local repository, since the bench fetches nothing. The baseline is their merge
   base, because the bench refuses one that is not an ancestor of the branch.
 
   ```sh
-  uv run bna-bench run <branch> \
+  env_file="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.env"
+  uv run --env-file "$env_file" bna-bench run <branch> \
     --baseline "$(git merge-base <base> <branch>)" \
     --cities integration/e2e-cities-XS.csv --format markdown
-  uv run bna-bench run <branch> \
+  uv run --env-file "$env_file" bna-bench run <branch> \
     --baseline "$(git merge-base <base> <branch>)" \
     --cities integration/e2e-cities-S.csv --format markdown
   ```
