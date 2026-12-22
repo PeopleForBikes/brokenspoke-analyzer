@@ -4,10 +4,12 @@
 -- code to be run on table that has
 -- been imported directly from US Census
 -- blkpophu file
--- :nb_output_srid psql, :block_road_buffer, and :block_road_min_length vars
+-- :nb_output_srid, :block_road_buffer, :block_road_min_length,
+-- :block_road_min_inside_length and :block_road_min_band_share psql vars
 -- must be set before running this script,
 --      e.g. psql -v nb_output_srid=2163 -v block_road_buffer=15
---                -v block_road_min_length=30 -f census_blocks.sql
+--                -v block_road_min_length=30 -v block_road_min_inside_length=1
+--                -v block_road_min_band_share=0.5 -f census_blocks.sql
 ----------------------------------------
 
 ALTER TABLE neighborhood_census_blocks DROP COLUMN IF EXISTS road_ids; -- noqa: disable=LT05
@@ -144,15 +146,35 @@ UPDATE neighborhood_census_blocks
 SET road_ids = array((
     SELECT ways.road_id
     FROM neighborhood_ways AS ways
+    CROSS JOIN
+        LATERAL ST_Length(
+            ST_Intersection(
+                neighborhood_census_blocks.tmp_geom_buffer, ways.geom
+            )
+        ) AS band (band_length)
     WHERE
         ST_Intersects(neighborhood_census_blocks.tmp_geom_buffer, ways.geom)
+        -- The whole road, or enough of it, lies within the buffer.
         AND (
             ST_Contains(neighborhood_census_blocks.tmp_geom_buffer, ways.geom)
-            OR ST_Length(
+            OR band.band_length > :block_road_min_length
+        )
+        -- And the road enters the block, or lies mostly along it: a road that
+        -- only passes the block's edge doesn't belong to the block.
+        -- ST_MakeValid keeps an invalid block polygon from stopping the step,
+        -- and ST_CollectionExtract(…, 3) drops the parts it collapses to lines,
+        -- so that a road on such a line doesn't count as inside the block.
+        AND (
+            ST_Length(
                 ST_Intersection(
-                    neighborhood_census_blocks.tmp_geom_buffer, ways.geom
+                    ST_CollectionExtract(
+                        ST_MakeValid(neighborhood_census_blocks.geom), 3
+                    ),
+                    ways.geom
                 )
-            ) > :block_road_min_length
+            ) >= :block_road_min_inside_length
+            OR band.band_length
+            >= :block_road_min_band_share * ST_Length(ways.geom)
         )
     ORDER BY ways.road_id
 ));
