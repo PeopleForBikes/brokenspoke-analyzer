@@ -53,6 +53,28 @@ to be set. Top-level subcommands (each its own Typer app under
 end-to-end entry point: it starts/stops the Docker Compose PostGIS database,
 runs the full analysis pipeline, and exports results.
 
+## Acceptance checks
+
+The checks of the results that an agent runs before a change is reviewed
+(`/pfb-verify`, from PeopleForBikes/ai-toolkit). It reads this section on
+`main`, and runs each check from a worktree of the base branch.
+
+### bna-bench
+
+- **Applies to:** `packages/lib/**`, `packages/cli/**`
+- **Needs:**
+  `uv run --env-file .env python -c "import os, sqlalchemy; sqlalchemy.create_engine(os.environ['DATABASE_URL']).connect()"`,
+  which succeeds when the database answers. A person starts it with
+  `just compose-up`; run one bench at a time per database.
+- **Run:**
+  `uv run bna-bench run <branch> --baseline <base> --cities integration/e2e-cities-XS.csv --format markdown`,
+  then the same command with `integration/e2e-cities-S.csv`
+- **Read:** the exit code is 0 when every file is the same, 1 when one differs,
+  and 2 when the bench failed, which says nothing of the change. The report
+  gives each file as `SAME`, `DIFFERS` or `MISSING`, with the columns, the rows
+  and the scores that changed.
+- **Takes:** about 30 minutes for both files (11 cities)
+
 ## Architecture
 
 The repository is a
