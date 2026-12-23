@@ -8,7 +8,6 @@ from importlib import (
 import rich
 import typer
 from loguru import logger
-from rich.console import Console
 
 from bna.cli import (
     common,
@@ -63,7 +62,6 @@ def compute_cmd(
     output_srid = utils.get_srid(boundary_file.resolve(strict=True))
     logger.debug(f"{output_srid=}")
 
-    console = Console()
     with console.status("[green]Running the full analysis (may take a while)..."):
         compute.parts(
             buffer=buffer,
