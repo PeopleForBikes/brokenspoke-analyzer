@@ -1,9 +1,6 @@
 """Define the top-level commands."""
 
 import logging
-from importlib import (
-    metadata,
-)
 from typing import Annotated
 
 import typer
@@ -14,6 +11,7 @@ from rich.markup import escape
 
 from bna.cli import (
     cache,
+    common,
     compute,
     configure,
     export,
@@ -24,14 +22,13 @@ from bna.cli import (
 )
 
 # Create the CLI app.
-app = typer.Typer()
-verbose = False
+app = typer.Typer(no_args_is_help=True, help="Run a BNA analysis.")
 log_level = logging.WARNING
 
 
 def _verbose_callback(value: int) -> None:
-    """Configure the logger."""
-    global verbose, log_level  # noqa: PLW0603
+    """Configure the logger and the verbosity of the subcommands."""
+    global log_level  # noqa: PLW0603
     # Remove any predefined logger.
     logger.remove()
 
@@ -59,15 +56,8 @@ def _verbose_callback(value: int) -> None:
         colorize=True,
     )
 
-    verbose = value > 0
-
-
-def _version_callback(*, value: bool) -> None:
-    """Get the package's version."""
-    package_version = metadata.version("bna-cli")
-    if value:
-        typer.echo(f"brokenspoke-analyzer version: {package_version}")
-        raise typer.Exit
+    # Set when the option is parsed, so that the subcommands read it at run time.
+    run_with.verbose = value > 0
 
 
 @app.callback()
@@ -77,7 +67,7 @@ def callback(
         typer.Option(
             "--version",
             help="Show the application's version and exit.",
-            callback=_version_callback,
+            callback=common.version_callback("bna-cli"),
         ),
     ] = None,
     verbose: Annotated[  # noqa: ARG001
@@ -108,9 +98,6 @@ app.add_typer(importer.app, name="import", help="Import files into database.")
 app.add_typer(prepare.app, help="Prepare files needed for an analysis.")
 app.add_typer(run.app, help="Run a full analysis.")
 app.add_typer(run_with.app, name="run-with", help="Run an analysis in different ways.")
-
-# Make shared options accessible to appropriate subcommands.
-run_with.verbose = verbose  # ty:ignore[invalid-assignment]
 
 
 def main() -> None:

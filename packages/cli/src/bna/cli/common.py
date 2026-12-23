@@ -17,6 +17,7 @@ import typer
 
 from bna.lib import (
     constant,
+    utils,
 )
 
 # Default constants shared with the library.
@@ -72,6 +73,53 @@ def normalize_fips_code(value: str) -> str:
     if not re.fullmatch(r"[0-9]{1,7}", value):
         raise typer.BadParameter(f"FIPS code must be at most 7 digits, got {value!r}")
     return value.zfill(7)
+
+
+def resolve_fips_code(country: str, region: str | None, fips_code: str) -> str:
+    """Return the FIPS code a city is analyzed with.
+
+    Every entry point applies these rules, so that a city reaches the library
+    with the same code whichever command, or ``bna-batch``, ran it: a non-US
+    city always uses ``DEFAULT_CITY_FIPS_CODE``, and a US city its own code,
+    left-padded with zeros to 7 digits.
+
+    Parameters
+    ----------
+    country
+        Country of the city; any alias of the USA counts as the USA.
+    region
+        Region (state) of the city.
+    fips_code
+        FIPS code given for the city.
+
+    Returns
+    -------
+    str
+        ``DEFAULT_CITY_FIPS_CODE`` for a non-US city, whatever was given;
+        otherwise the FIPS code, left-padded with zeros to 7 digits.
+
+    Raises
+    ------
+    ValueError
+        If the city is in the USA and has no region or no FIPS code of its own.
+    typer.BadParameter
+        If a US city's code is not 1 to 7 ASCII digits.
+
+    Examples
+    --------
+    >>> resolve_fips_code("australia", "australia", "1")
+    '0000000'
+    >>> resolve_fips_code("usa", "arizona", "423620")
+    '0423620'
+    >>> resolve_fips_code("united states", "new mexico", "3570670")
+    '3570670'
+    """
+    if not utils.is_usa(country):
+        return DEFAULT_CITY_FIPS_CODE
+    fips_code = normalize_fips_code(fips_code)
+    if not region or fips_code == DEFAULT_CITY_FIPS_CODE:
+        raise ValueError("`state` and `fips_code` are required for US cities")
+    return fips_code
 
 
 # Default Typer Arguments/Options.

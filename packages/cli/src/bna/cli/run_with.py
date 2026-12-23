@@ -27,7 +27,7 @@ from bna.lib.core import (
 from bna.lib.database import dbcore
 
 app = typer.Typer()
-verbose = False
+verbose: bool = False
 
 
 @app.command()
@@ -145,14 +145,9 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
     if with_export == exporter.Exporter.s3 and not s3_bucket:
         raise ValueError("the bucket name must be specified when exporting to S3")
 
-    # Ensure US/USA cities have the right parameters.
+    # Handles us/usa as the same country.
     country = utils.normalize_country_name(country)
-    if utils.is_usa(country):
-        if not (region and fips_code != common.DEFAULT_CITY_FIPS_CODE):
-            raise ValueError("`state` and `fips_code` are required for US cities")
-    else:
-        # Ensure FIPS code has the default value for non-US cities.
-        fips_code = common.DEFAULT_CITY_FIPS_CODE
+    fips_code = common.resolve_fips_code(country, region, fips_code)
 
     # Prepare the database connection.
     engine = dbcore.create_psycopg_engine(database_url)

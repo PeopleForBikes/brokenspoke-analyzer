@@ -54,6 +54,68 @@ on). During development, invoke it as `uv run bna <command>`. Requires
 end-to-end entry point: it starts/stops the Docker Compose PostGIS database,
 runs the full analysis pipeline, and exports results.
 
+## Acceptance checks
+
+The checks of the results that an agent runs before a change is reviewed
+(`/pfb-verify`, from PeopleForBikes/ai-toolkit). It reads this section on
+`main`, and runs each check from a worktree of the base branch.
+
+### bna-bench
+
+- **Applies to:** `packages/lib/**`, `packages/cli/**`. The bench prepares the
+  inputs once, with the baseline, so it never runs the branch's download and
+  prepare code (such as `downloader.py`, `datasource.py` and `cli/prepare.py`):
+  `SAME` says nothing about a change to it.
+- **Needs:** the command below, which succeeds when the database answers.
+
+  ```sh
+  env_file="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.env"
+  uv run --env-file "$env_file" python -c \
+    "import os, sqlalchemy; sqlalchemy.create_engine(os.environ['DATABASE_URL']).connect()"
+  ```
+
+  A person starts it with `just compose-up`; run one bench at a time per
+  database. The bench erases any analysis already loaded in that database. Every
+  command reads the `.env` of the main checkout, because the file is tracked by
+  git: the worktree's copy is the committed one, and may name another database
+  than the developer's. An exported `DATABASE_URL` still wins.
+
+- **Run:** the commands below, where `<base>` and `<branch>` are refs of the
+  local repository, since the bench fetches nothing. The baseline is their merge
+  base, because the bench refuses one that is not an ancestor of the branch.
+
+  ```sh
+  env_file="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.env"
+  uv run --env-file "$env_file" bna-bench run <branch> \
+    --baseline "$(git merge-base <base> <branch>)" \
+    --cities integration/e2e-cities-XS.csv --format markdown
+  uv run --env-file "$env_file" bna-bench run <branch> \
+    --baseline "$(git merge-base <base> <branch>)" \
+    --cities integration/e2e-cities-S.csv --format markdown
+  ```
+
+- **Read:** the exit code is 0 when every file is the same, 1 when one differs,
+  and 2 when the comparison is incomplete. The report gives each file as `SAME`,
+  `DIFFERS`, `MISSING` or `ERROR` (it cannot be parsed), with the columns, the
+  rows and the scores that changed. On a 2, read the report, if there is one,
+  before concluding:
+  - "the candidate analysis failed" counts against the change, since the
+    baseline passed on the same city. First read `candidate.log`, which the
+    report names: when it shows a lost connection to the network or the
+    database, run that city again, and count the failure only if it comes back;
+  - that failure is inconclusive when the branch also changes the prepare step
+    and `candidate.log` shows an input that is missing or in the old format,
+    since the inputs come from the baseline: say so, and leave it to a person;
+  - a `DIFFERS` or `MISSING` in another city or file still counts;
+  - an `ERROR` does not name the side at fault: open the file in the `baseline`
+    and `candidate` folders of the city, in the run folder. It counts against
+    the change only when the baseline's copy is valid;
+  - `the virtual environment of <branch> cannot be created` counts against the
+    change, unless `trees.log`, which the error names, shows a network failure;
+  - any other error before the analysis, a failed `bna prepare` or a failed
+    baseline says nothing of the change.
+- **Takes:** about 30 minutes for both files (11 cities)
+
 ## Architecture
 
 The repository is a

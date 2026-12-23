@@ -141,3 +141,21 @@ def test_main_keeps_the_code_of_typer_exit(
     assert run_main(monkeypatch, failing_app(typer.Exit(3)), "fail") == 3
     output = capsys.readouterr()
     assert "Run again with -vv" not in output.out + output.err
+
+
+def test_subcommand_does_not_read_the_distribution_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ensure a subcommand never looks up the distribution version.
+
+    Typer runs the ``--version`` callback on every command, with ``value=None``
+    when the flag is absent. It must only read the distribution metadata when
+    the flag is given.
+    """
+
+    def fail(distribution: str) -> str:
+        raise AssertionError(f"unexpected metadata lookup for {distribution}")
+
+    monkeypatch.setattr(metadata, "version", fail)
+    result = runner.invoke(root.app, ["cache", "dir"])
+    assert result.exit_code == 0, result.output
