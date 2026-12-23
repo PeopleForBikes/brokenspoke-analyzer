@@ -43,9 +43,10 @@ both of which sandboxes such as nono deny.
 
 ## Running the CLI
 
-`bna-cli` installs a `bna` console script (`bna.cli.root:app`, a Typer app).
-During development, invoke it as `uv run bna <command>`. Requires `DATABASE_URL`
-to be set. Top-level subcommands (each its own Typer app under
+`bna-cli` installs a `bna` console script (`bna.cli.root:main`, which runs the
+Typer app `bna.cli.root:app` and shows an error's stack trace only from `-vv`
+on). During development, invoke it as `uv run bna <command>`. Requires
+`DATABASE_URL` to be set. Top-level subcommands (each its own Typer app under
 `packages/cli/src/bna/cli/`): `cache`, `compute`, `configure`, `export`,
 `import`, `prepare`, `run`, `run-with`.
 

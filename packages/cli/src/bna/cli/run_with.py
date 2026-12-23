@@ -8,6 +8,7 @@ from importlib import resources
 import rich
 import typer
 from loguru import logger
+from rich.markup import escape
 
 from bna.cli import (
     common,
@@ -28,6 +29,22 @@ from bna.lib.database import dbcore
 
 app = typer.Typer()
 verbose: bool = False
+
+
+def remove_containers() -> None:
+    """
+    Remove the Docker Compose containers and the volume of the database.
+
+    Raises
+    ------
+    subprocess.CalledProcessError
+        If a ``docker`` command fails.
+    """
+    for command in (
+        ["docker", "compose", "rm", "-sfv"],
+        ["docker", "volume", "rm", "-f", "brokenspoke-analyzer_postgres"],
+    ):
+        subprocess.run(command, check=True, capture_output=True)
 
 
 @app.command()
@@ -90,17 +107,14 @@ def compose(
                 worldpop_year=worldpop_year,
             ),
         )
-    finally:
-        subprocess.run(
-            ["docker", "compose", "rm", "-sfv"],
-            check=True,
-            capture_output=True,
-        )
-        subprocess.run(
-            ["docker", "volume", "rm", "-f", "brokenspoke-analyzer_postgres"],
-            check=True,
-            capture_output=True,
-        )
+    except BaseException:
+        # A failed cleanup must not replace the error that stopped the analysis.
+        try:
+            remove_containers()
+        except (OSError, subprocess.CalledProcessError) as e:
+            logger.warning(f"Docker cleanup failed: {escape(str(e))}")
+        raise
+    remove_containers()
     return export_dir_
 
 
