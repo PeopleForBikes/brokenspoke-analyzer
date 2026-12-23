@@ -5,6 +5,7 @@
 UPDATE neighborhood_ways SET one_way_car = NULL;
 
 -- ft direction
+-- The tags are compared trimmed and lower-cased, so Yes and Circular match too.
 -- A roundabout or a circular junction without a oneway tag is one-way in the
 -- direction it is drawn, as osm2pgrouting also assumes. Any oneway tag it has
 -- is followed instead.
@@ -14,9 +15,9 @@ FROM neighborhood_osm_full_line AS osm
 WHERE
     neighborhood_ways.osm_id = osm.osm_id
     AND (
-        trim(osm.oneway) IN ('1', 'yes', 'true')
+        lower(trim(osm.oneway)) IN ('1', 'yes', 'true')
         OR (
-            trim(osm.junction) IN ('roundabout', 'circular')
+            lower(trim(osm.junction)) IN ('roundabout', 'circular')
             AND coalesce(trim(osm.oneway), '') = ''
         )
     );
