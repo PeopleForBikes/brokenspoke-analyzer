@@ -75,7 +75,7 @@ def prepare_city_file(
         )
 
 
-def state_info(state: str) -> tuple[str, str]:
+def state_info(state: str | None) -> tuple[str, str]:
     """
     Given a state, returns the corresponding abbreviation and FIPS code.
 
@@ -92,7 +92,7 @@ def state_info(state: str) -> tuple[str, str]:
 
     # Lookup for the state name.
     if not state:
-        raise ValueError("the state to lookup was not specified")
+        raise ValueError("no 'state' was provided")
     state_map = states.mapping("name", "abbr")
     abbrev = state_map.get(state.title().replace(" Of ", " of "))
     if not abbrev:
@@ -121,8 +121,6 @@ def derive_state_info(state: str | None) -> tuple[str, str, bool]:
         >>> assert ("ZZ", "00", False) == derive_state_info("spain")
     """
     try:
-        if not state:
-            raise ValueError("no 'state' was provided")  # noqa: TRY301
         state_abbrev, state_fips = state_info(state)
 
         # The US Census Bureau never collected employment data for the following

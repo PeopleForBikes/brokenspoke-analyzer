@@ -145,10 +145,6 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
     if with_export == exporter.Exporter.s3 and not s3_bucket:
         raise ValueError("the bucket name must be specified when exporting to S3")
 
-    # Handles us/usa as the same country.
-    country = utils.normalize_country_name(country)
-    fips_code = common.resolve_fips_code(country, region, fips_code)
-
     # Prepare the database connection.
     engine = dbcore.create_psycopg_engine(database_url)
 
@@ -204,7 +200,6 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
     output_srid = utils.get_srid(boundary_file.resolve(strict=True))
     city_default_speed = ingestor.retrieve_default_speed_limit(engine)
     logger.debug(f"{city_default_speed=}")
-    country = utils.normalize_country_name(country)
 
     # Only some US states have job data.
     _, _, import_jobs = analysis.derive_state_info(region)
