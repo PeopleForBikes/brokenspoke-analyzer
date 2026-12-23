@@ -45,9 +45,28 @@ def validate_region(country: str, region: str | None) -> str | None:
     """Ensure the region (state) is set and valid for US cities.
 
     All entry points should invoke this function, whether through
-    the Typer ``_validate_region_from_cli``callback on the
+    the Typer ``_validate_region_from_cli`` callback on the
     ``common.Region`` type or directly, to ensure that a city
     reaches the library with a validated region.
+
+    Parameters
+    ----------
+    country
+        Country of the city; any alias of the USA counts as the USA.
+    region
+        Region of the city.
+
+    Returns
+    -------
+    str | None
+        The region value as provided, currently unmodified.
+
+    Raises
+    ------
+    ValueError
+        If the city is in the USA and:
+            A region (state) was not provided or,
+            The region (state) cannot be found.
     """
     if utils.is_usa(country):
         if not region:
@@ -71,7 +90,7 @@ def resolve_fips_code(country: str, region: str | None, fips_code: str) -> str:
     """Return the FIPS code a city is analyzed with.
 
     All entry points should invoke this function, whether through the Typer
-    callback `` _resolve_fips_code_from_cli`` on the ``common.FIPSCode`` type
+    callback ``_resolve_fips_code_from_cli`` on the ``common.FIPSCode`` type
     or directly, to ensure that a city reaches the library with the same
     FIPS code no matter how it was run.
 
