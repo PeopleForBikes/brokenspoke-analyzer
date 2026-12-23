@@ -3,7 +3,7 @@ title:
   Route costs run from road midpoints, so each end of a trip is off by half a
   road piece
 date: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-23
 category: logic-errors
 status: active
 tags: [routing, link-cost, detour, connectivity, road-length, rural]
@@ -26,8 +26,8 @@ superseded_by:
 This came up in the hybrid detour spike (issue #1350, spike 0002 §5.6 and §5.8).
 Some pairs of blocks failed the low-stress detour rule even though the
 low-stress route was the obvious, direct trip. Status: **known limit, not
-fixed**. The team decided to keep it separate from #1350 and to open an issue
-later.
+fixed**. The team decided to keep it separate from #1350; issue #1419 tracks it,
+calls for a spike, and may conclude that it isn't worth fixing.
 
 ## Symptom
 
@@ -100,4 +100,5 @@ Possible fixes, simplest first:
   Check the length of the last piece of each route.
 - Expect rural results to be noisier than city results with any distance-based
   rule.
-- Revisit when the issue is opened, or when the network is rebuilt for 5.0.
+- Revisit when the spike of #1419 concludes, or when the network is rebuilt for
+  5.0.
