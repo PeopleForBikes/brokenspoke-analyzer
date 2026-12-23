@@ -78,11 +78,11 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
     `findings.md` §3.1. San Juan's first run failed in `bna prepare` on a
     corrupt cached OSM file and passed once it was downloaded again (§2.2).
 
-- [ ] 6. Changelog and pull request
-  - [ ] 6.1 Add one entry under `## [Unreleased]` / `### Changed` in
+- [x] 6. Changelog and pull request
+  - [x] 6.1 Add one entry under `## [Unreleased]` / `### Changed` in
         `CHANGELOG.md` (design C4), with the pull request number once known.
     - _Requirements: 4.1_
-  - [ ] 6.2 Write the pull request description with the results of task 5.5, and
+  - [x] 6.2 Write the pull request description with the results of task 5.5, and
         say that cities' scores rise by about 1 to 2 points.
     - _Requirements: 3.8_
 
