@@ -21,12 +21,10 @@ from bna.cli import (
 
 # Create the CLI app.
 app = typer.Typer(no_args_is_help=True, help="Run a BNA analysis.")
-verbose = False
 
 
 def _verbose_callback(value: int) -> None:
-    """Configure the logger."""
-    global verbose  # noqa: PLW0603
+    """Configure the logger and the verbosity of the subcommands."""
     # Remove any predefined logger.
     logger.remove()
 
@@ -53,7 +51,8 @@ def _verbose_callback(value: int) -> None:
         colorize=True,
     )
 
-    verbose = value > 0
+    # Set when the option is parsed, so that the subcommands read it at run time.
+    run_with.verbose = value > 0
 
 
 @app.callback()
@@ -94,6 +93,3 @@ app.add_typer(importer.app, name="import", help="Import files into database.")
 app.add_typer(prepare.app, help="Prepare files needed for an analysis.")
 app.add_typer(run.app, help="Run a full analysis.")
 app.add_typer(run_with.app, name="run-with", help="Run an analysis in different ways.")
-
-# Make shared options accessible to appropriate subcommands.
-run_with.verbose = verbose  # ty:ignore[invalid-assignment]
