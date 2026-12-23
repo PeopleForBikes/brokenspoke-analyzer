@@ -130,7 +130,7 @@ def resolve_fips_code(country: str, region: str | None, fips_code: str) -> str:
 
 
 def _resolve_fips_code_from_cli(ctx: typer.Context, fips_code: str) -> str:
-    """Wrap ``validate_fips_code`` for use as typer callback."""
+    """Wrap ``resolve_fips_code`` for use as typer callback."""
     country: str = ctx.params["country"]
     region: str | None = ctx.params.get("region")
     try:
