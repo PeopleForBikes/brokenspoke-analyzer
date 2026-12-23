@@ -54,26 +54,29 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
     property queries of the design (0001 `findings.md` §2.2).
   - Commit on `issues/1350/hybrid-detour-code`.
 
-- [ ] 5. Check on real cities (Grace, in her terminal)
-  - [ ] 5.1 Start the database and check that `DATABASE_URL` points to it (the
+- [x] 5. Check on real cities (Grace, in her terminal)
+  - [x] 5.1 Start the database and check that `DATABASE_URL` points to it (the
         repository's `.env` is read by `bna-bench`).
-  - [ ] 5.2 Run `bna-bench` against the merge base with `main` (commands in
+  - [x] 5.2 Run `bna-bench` against the merge base with `main` (commands in
         design, Testing Strategy): once on `integration/e2e-cities-XS.csv` and
         once on `integration/e2e-cities-S.csv`, then one call per spike city:
         Sisters, OR (4167950), Bend, OR (4105800), Bellingham, WA (5305280),
         Pittsburgh, PA (4261000). Exit code 1 (`differs`) or 0 (`same`) is
         expected; a failed candidate analysis fails the check.
     - _Requirements: 3.1_
-  - [ ] 5.3 Run the export checks of the design on each run folder: properties
+  - [x] 5.3 Run the export checks of the design on each run folder: properties
         1–5, each count 0.
     - _Requirements: 3.2, 3.3, 3.4, 3.5, 1.5_
-  - [ ] 5.4 Compare the overall scores of both refs: the candidate is at least
+  - [x] 5.4 Compare the overall scores of both refs: the candidate is at least
         the baseline in every city, and in the spike cities its gain is within 1
         point of the spike's.
     - _Requirements: 3.6, 3.7_
-  - [ ] 5.5 Write down, for each city, both refs' overall scores and low-stress
+  - [x] 5.5 Write down, for each city, both refs' overall scores and low-stress
         pair counts, and any failing check with its pairs and an explanation.
     - _Requirements: 3.8_
+  - Results (2026-12-22, baseline 8e27a6e): all 15 cities pass every check; see
+    `findings.md` §3.1. San Juan's first run failed in `bna prepare` on a
+    corrupt cached OSM file and passed once it was downloaded again (§2.2).
 
 - [ ] 6. Changelog and pull request
   - [ ] 6.1 Add one entry under `## [Unreleased]` / `### Changed` in
@@ -87,8 +90,8 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
   - `just ci` passes again after the CHANGELOG entry.
   - Every check of task 5 passed, or each failure is explained in the pull
     request description.
-  - The pull request is opened as a draft, stacked on #1416 (base
-    `issues/1350/hybrid-detour`), or against `main` once #1416 has merged.
+  - The pull request is opened as a draft against `main`: #1416 merged on
+    2026-12-23 and the code commits were replayed onto it.
 
 ## Notes
 
