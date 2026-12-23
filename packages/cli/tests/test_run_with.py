@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import subprocess
+import sys
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -145,3 +147,52 @@ def test_compose_shows_docker_output_when_verbose(
     up_args, up_kwargs = calls[0]
     assert up_args == ["docker", "compose", "up", "-d", "--wait"]
     assert up_kwargs["capture_output"] is capture_output
+
+
+@pytest.mark.parametrize("cleanup_fails", [False, True])
+def test_compose_reports_the_error_that_stopped_the_analysis(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    *,
+    cleanup_fails: bool,
+) -> None:
+    """Ensure a failed cleanup does not replace the original error."""
+
+    def fake_run(args: list[str], **_: Any) -> None:
+        if args[:3] == ["docker", "compose", "up"] or cleanup_fails:
+            raise subprocess.CalledProcessError(1, args)
+
+    # Keep Rich from wrapping the messages.
+    monkeypatch.setenv("COLUMNS", "300")
+    monkeypatch.setattr(run_with.subprocess, "run", fake_run)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["bna", "run-with", "compose", "australia", "orange", "australia", "0"],
+    )
+    with pytest.raises(SystemExit) as exit_info:
+        root.main()
+    assert exit_info.value.code == 1
+    error = capsys.readouterr().err
+    assert "CalledProcessError: Command ['docker', 'compose', 'up'" in error
+    assert ("Docker cleanup failed" in error) is cleanup_fails
+    assert "Traceback" not in error
+
+
+def test_compose_fails_when_only_the_cleanup_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ensure a cleanup that fails after a successful analysis is an error."""
+
+    def fake_run(args: list[str], **_: Any) -> None:
+        if args[:3] == ["docker", "compose", "rm"]:
+            raise subprocess.CalledProcessError(1, args)
+
+    async def fake_run_(**_: Any) -> None:
+        return None
+
+    monkeypatch.setattr(run_with.subprocess, "run", fake_run)
+    monkeypatch.setattr(run_with.configure, "docker", lambda _: None)
+    monkeypatch.setattr(run_with, "run_", fake_run_)
+    with pytest.raises(subprocess.CalledProcessError, match="'rm'"):
+        run_with.compose("australia", "orange", "australia", "0")
