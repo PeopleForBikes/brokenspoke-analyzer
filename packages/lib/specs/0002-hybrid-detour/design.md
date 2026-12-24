@@ -160,9 +160,11 @@ side.
 
 - **After spec 0001** (#1396): the rule assumes its pairs (no shared-road
   shortcut, self-pairs always low stress) and changes the lines it changed.
-  #1396 merged on 2026-12-22, so the code branch
-  `issues/1350/hybrid-detour-code` starts from the current `main`; the spec
-  itself goes to `main` on its own, like spec 0001's (#1394).
+  #1396 merged on 2026-12-22. The spec goes to `main` on its own (#1416), and
+  the code branch `issues/1350/hybrid-detour-code` starts from the spec branch,
+  like spec 0001's code (#1396 on #1394), so that it carries `tasks.md` and
+  `findings.md`. #1416 merged on 2026-12-23; the code commits were then replayed
+  onto `main` and the pull request targets `main`.
 - **Unchanged readers**: the access and score scripts read `low_stress` as
   before; the exporter writes the same columns
   (`packages/lib/src/bna/lib/core/exporter.py:73`).

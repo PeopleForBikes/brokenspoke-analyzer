@@ -1,8 +1,11 @@
 ----------------------------------------
 -- INPUTS
 -- location: neighborhood
--- :nb_max_trip_distance and :nb_output_srid psql vars must be set before running this script,
---      e.g. psql -v nb_max_trip_distance=2680 -v nb_output_srid=2163 -f connected_census_blocks.sql
+-- :nb_max_trip_distance, :nb_output_srid, :detour_max_ratio and
+--      :detour_max_extra_length psql vars must be set before running this script,
+--      e.g. psql -v nb_max_trip_distance=2680 -v nb_output_srid=2163 \
+--              -v detour_max_ratio=1.25 -v detour_max_extra_length=250 \
+--              -f connected_census_blocks.sql
 ----------------------------------------
 DROP TABLE IF EXISTS generated.neighborhood_connected_census_blocks;
 
@@ -52,7 +55,8 @@ WHERE min_ls_total_cost IS NOT NULL OR min_hs_total_cost IS NOT NULL;
 
 -- set low_stress
 -- A block always connects to itself. Two other blocks connect at low stress
--- when the low-stress route is at most 25% longer than the shortest one. Two
+-- when the low-stress route is at most detour_max_ratio times as long as the
+-- shortest one, or at most detour_max_extra_length meters longer than it. Two
 -- blocks sharing a low-stress road pass with a low-stress cost of 0.
 UPDATE generated.neighborhood_connected_census_blocks
 SET low_stress = TRUE
@@ -60,7 +64,10 @@ WHERE
     source_blockid20 = target_blockid20
     OR (
         low_stress_cost IS NOT NULL
-        AND low_stress_cost::FLOAT <= 1.25 * high_stress_cost
+        AND (
+            low_stress_cost::FLOAT <= :detour_max_ratio * high_stress_cost
+            OR low_stress_cost - high_stress_cost <= :detour_max_extra_length
+        )
     );
 
 -- indexes

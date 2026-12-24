@@ -11,27 +11,30 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
 
 ## Tasks
 
-- [ ] 1. Branch
+- [x] 1. Branch
   - #1396 (spec 0001's code), whose lines the rule changes, merged into `main`
     on 2026-12-22.
-  - Create `issues/1350/hybrid-detour-code` from the current `main`.
+  - Create `issues/1350/hybrid-detour-code` from the spec branch
+    `issues/1350/hybrid-detour` (pull request #1416), which sits on `main` after
+    #1396. The spec's own files (`tasks.md`, `findings.md`) are only on that
+    branch until #1416 merges, as with spec 0001 (#1396 on #1394).
 
-- [ ] 2. Settings for the detour rule
-  - [ ] 2.1 Add the `Detour` dataclass (`max_ratio: float = 1.25`,
+- [x] 2. Settings for the detour rule
+  - [x] 2.1 Add the `Detour` dataclass (`max_ratio: float = 1.25`,
         `max_extra_length: int = 250`, each with a one-line comment) after
         `BlockRoad` in `packages/lib/src/bna/lib/core/compute.py` (design C1).
     - _Requirements: 2.1, 2.4_
-  - [ ] 2.2 In `connectivity()` (same file), create `detour = Detour()` with the
+  - [x] 2.2 In `connectivity()` (same file), create `detour = Detour()` with the
         other settings, and pass `detour_max_ratio` and
         `detour_max_extra_length` in the bind parameters of
         `connected_census_blocks.sql`.
     - _Requirements: 2.2_
-  - [ ] 2.3 Add the lint placeholders `detour_max_extra_length = 250` and
+  - [x] 2.3 Add the lint placeholders `detour_max_extra_length = 250` and
         `detour_max_ratio = 1.25` to `[tool.sqlfluff.templater.placeholder]` in
         the root `pyproject.toml`, after `default_speed`.
     - _Requirements: 2.3_
 
-- [ ] 3. Hybrid rule in `connected_census_blocks.sql`
+- [x] 3. Hybrid rule in `connected_census_blocks.sql`
   - Replace the detour test in the `WHERE` of the "set low_stress" `UPDATE` with
     the ratio **or** the extra length, both from bind parameters (design C2).
     Keep the self-pair test and the `IS NOT NULL` test.
@@ -41,7 +44,7 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
   - Run `just lint-sql`.
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
 
-- [ ] 4. Checkpoint - code complete
+- [x] 4. Checkpoint - code complete
   - `just ci` passes (lint, docs, tests, wheel check); if it trips on ignored
     files under `results/`, run its recipes one by one on tracked files (0001
     `findings.md` §1.1).
@@ -51,32 +54,35 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
     property queries of the design (0001 `findings.md` §2.2).
   - Commit on `issues/1350/hybrid-detour-code`.
 
-- [ ] 5. Check on real cities (Grace, in her terminal)
-  - [ ] 5.1 Start the database and check that `DATABASE_URL` points to it (the
+- [x] 5. Check on real cities (Grace, in her terminal)
+  - [x] 5.1 Start the database and check that `DATABASE_URL` points to it (the
         repository's `.env` is read by `bna-bench`).
-  - [ ] 5.2 Run `bna-bench` against the merge base with `main` (commands in
+  - [x] 5.2 Run `bna-bench` against the merge base with `main` (commands in
         design, Testing Strategy): once on `integration/e2e-cities-XS.csv` and
         once on `integration/e2e-cities-S.csv`, then one call per spike city:
         Sisters, OR (4167950), Bend, OR (4105800), Bellingham, WA (5305280),
         Pittsburgh, PA (4261000). Exit code 1 (`differs`) or 0 (`same`) is
         expected; a failed candidate analysis fails the check.
     - _Requirements: 3.1_
-  - [ ] 5.3 Run the export checks of the design on each run folder: properties
+  - [x] 5.3 Run the export checks of the design on each run folder: properties
         1–5, each count 0.
     - _Requirements: 3.2, 3.3, 3.4, 3.5, 1.5_
-  - [ ] 5.4 Compare the overall scores of both refs: the candidate is at least
+  - [x] 5.4 Compare the overall scores of both refs: the candidate is at least
         the baseline in every city, and in the spike cities its gain is within 1
         point of the spike's.
     - _Requirements: 3.6, 3.7_
-  - [ ] 5.5 Write down, for each city, both refs' overall scores and low-stress
+  - [x] 5.5 Write down, for each city, both refs' overall scores and low-stress
         pair counts, and any failing check with its pairs and an explanation.
     - _Requirements: 3.8_
+  - Results (2026-12-22, baseline 8e27a6e): all 15 cities pass every check; see
+    `findings.md` §3.1. San Juan's first run failed in `bna prepare` on a
+    corrupt cached OSM file and passed once it was downloaded again (§2.2).
 
-- [ ] 6. Changelog and pull request
-  - [ ] 6.1 Add one entry under `## [Unreleased]` / `### Changed` in
+- [x] 6. Changelog and pull request
+  - [x] 6.1 Add one entry under `## [Unreleased]` / `### Changed` in
         `CHANGELOG.md` (design C4), with the pull request number once known.
     - _Requirements: 4.1_
-  - [ ] 6.2 Write the pull request description with the results of task 5.5, and
+  - [x] 6.2 Write the pull request description with the results of task 5.5, and
         say that cities' scores rise by about 1 to 2 points.
     - _Requirements: 3.8_
 
@@ -84,7 +90,8 @@ All SQL paths are under `packages/lib/src/bna/lib/scripts/sql/connectivity/`.
   - `just ci` passes again after the CHANGELOG entry.
   - Every check of task 5 passed, or each failure is explained in the pull
     request description.
-  - The pull request is opened as a draft against `main`.
+  - The pull request is opened as a draft against `main`: #1416 merged on
+    2026-12-23 and the code commits were replayed onto it.
 
 ## Notes
 
