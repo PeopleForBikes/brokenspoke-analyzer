@@ -96,7 +96,7 @@ Issue:
     - The existing tests of the `.env` file must pass unmodified.
     - _Requirements: 2.1, 2.2, 3.2, 4.1, 4.2, 4.3, 4.4, 4.5_
 
-- [ ] 6. Update the changelog
+- [x] 6. Update the changelog
   - In the `Unreleased` section of `CHANGELOG.md`, add under **Added** the
     `-v/--verbose` option of the three scripts, and under **Changed** the
     one-line error of `bna-cache-warmer` and `bna-batch`, with the advice to
