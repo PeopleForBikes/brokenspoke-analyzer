@@ -71,7 +71,7 @@ Issue:
     - Add `--verbose` to `test_command_exposes_the_options`.
     - _Requirements: 1.1, 1.2, 1.3, 1.6, 2.1, 2.3, 3.4_
 
-- [ ] 4. Checkpoint - the scripts that hide the stack trace
+- [x] 4. Checkpoint - the scripts that hide the stack trace
   - Run `uv run pytest packages/cli packages/cache-warmer packages/batch`.
   - Prove that the new tests guard the change: write `typer.run(main)` back in
     `app()` of `packages/batch/src/bna/batch/main.py`, check that the one-line
