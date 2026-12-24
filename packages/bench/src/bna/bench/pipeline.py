@@ -198,6 +198,27 @@ def export_command(bna: pathlib.Path, export_dir: pathlib.Path) -> list[str]:
     return [str(bna), "export", "local-custom", str(export_dir)]
 
 
+def with_stack_traces(command: list[str]) -> list[str]:
+    """
+    Make a ``bna`` command show the stack trace of an error.
+
+    ``bna`` shows only a one-line error below ``-vv``. The runs whose output
+    goes to a log file get ``-vv``, so that a failure can be investigated from
+    the log alone. The timed runs do not: their DEBUG logging would be timed.
+
+    Parameters:
+        command: the command, starting with the ``bna`` executable.
+
+    Returns:
+        The command with ``-vv`` right after the executable.
+
+    Examples:
+        >>> with_stack_traces(["bna", "configure", "reset"])
+        ['bna', '-vv', 'configure', 'reset']
+    """
+    return [command[0], "-vv", *command[1:]]
+
+
 def environment(options: AnalysisOptions) -> dict[str, str]:
     """
     Return the environment of the ``bna`` commands.
@@ -238,7 +259,7 @@ def prepare(
         The exit code of ``bna prepare``.
     """
     return process.run(
-        prepare_command(bna, city, data_dir, options),
+        with_stack_traces(prepare_command(bna, city, data_dir, options)),
         cwd=tree_of(bna),
         log=log,
         env=environment(options),
@@ -274,7 +295,12 @@ def analyse(
         compute_command(bna, city, data_dir, options),
         export_command(bna, export_dir),
     ):
-        code = process.run(command, cwd=tree_of(bna), log=log, env=environment(options))
+        code = process.run(
+            with_stack_traces(command),
+            cwd=tree_of(bna),
+            log=log,
+            env=environment(options),
+        )
         if code != 0:
             return code
     return 0

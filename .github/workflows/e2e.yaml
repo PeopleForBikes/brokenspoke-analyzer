@@ -154,7 +154,7 @@ jobs:
 
       - name: Configure Docker
         run: |
-          uv run bna configure docker
+          uv run bna -vv configure docker
       - name: Restore the cached OSM region file
         id: restore-osm
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -165,15 +165,15 @@ jobs:
       - name: Prepare the files for the analysis
         run: |
           mkdir -p "${{ runner.temp }}/bna-cache"
-          uv run bna prepare --cache-dir "${{ runner.temp }}/bna-cache" "${{ env.TEST_COUNTRY }}" "${{ env.TEST_CITY }}" "${{ env.TEST_STATE }}" "${{ env.TEST_FIPS }}"
+          uv run bna -vv prepare --cache-dir "${{ runner.temp }}/bna-cache" "${{ env.TEST_COUNTRY }}" "${{ env.TEST_CITY }}" "${{ env.TEST_STATE }}" "${{ env.TEST_FIPS }}"
 
       - name: Import the files for the analysis
         run: |
-          uv run bna import all "${{ env.TEST_COUNTRY }}" "${{ env.TEST_CITY }}" "${{ env.TEST_STATE }}"  "${{ env.TEST_FIPS }}" --data-dir data/santa-rosa-new-mexico-united-states
+          uv run bna -vv import all "${{ env.TEST_COUNTRY }}" "${{ env.TEST_CITY }}" "${{ env.TEST_STATE }}"  "${{ env.TEST_FIPS }}" --data-dir data/santa-rosa-new-mexico-united-states
 
       - name: Compute the analysis
         run: |
-          uv run bna compute "${{ env.TEST_COUNTRY }}" "${{ env.TEST_CITY }}" "${{ env.TEST_STATE }}" --data-dir data/santa-rosa-new-mexico-united-states
+          uv run bna -vv compute "${{ env.TEST_COUNTRY }}" "${{ env.TEST_CITY }}" "${{ env.TEST_STATE }}" --data-dir data/santa-rosa-new-mexico-united-states
 
       - name: Run integration tests
         run: |

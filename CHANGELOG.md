@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning].
   directory. [#1336]
 - Removed the unused `tdg_id` column of `neighborhood_ways`. [#1330]
 - Numbered the paths by `road_id` and the destinations by `osm_id`. [#1330]
+- Accepted a low-stress route between two census blocks that is at most 250 m
+  longer than the shortest one, as well as one at most 1.25 times as long.
+  [#1418]
 
 ### Fixed
 
@@ -52,6 +55,7 @@ and this project adheres to [Semantic Versioning].
 [#1357]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1357
 [#1107]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1107
 [#1396]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1396
+[#1418]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1418
 [#1375]: https://github.com/PeopleForBikes/brokenspoke-analyzer/issues/1375
 
 ## [3.3.0] - 2026-10-29
