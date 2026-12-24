@@ -65,6 +65,7 @@ def callback(
             is_eager=True,
         ),
     ] = None,
+    verbose: common.Verbose = 0,
 ) -> None:
     """Pre-populate the analyzer cache, locally or in S3."""
 
@@ -226,7 +227,6 @@ def local(
     clear_osm: ClearOsm = False,
 ) -> None:
     """Warm the local user cache using the existing cache-warmer pipeline."""
-    common.configure_logging(0)
     bna_store = _build_store(mirror)
     asyncio.run(_run_downloads(bna_store, cache_only=True, clear_osm=clear_osm))
 
@@ -239,17 +239,23 @@ def s3(
     clear_osm: ClearOsm = False,
 ) -> None:
     """Warm an S3 bucket directly from upstream artifact sources."""
-    common.configure_logging(0)
     bna_store = _build_s3_store(bucket, mirror)
     asyncio.run(_run_downloads(bna_store, cache_only=True, clear_osm=clear_osm))
 
 
 def main() -> None:
-    """Run the default cache-warmer behavior for backwards compatibility."""
-    common.configure_logging(0)
-    bna_store = _build_store(mirror=None)
-    asyncio.run(_run_downloads(bna_store, cache_only=True))
+    """
+    Run ``bna-cache-warmer``, showing an error's stack trace only when debugging.
+
+    See ``common.run_app``.
+
+    Raises
+    ------
+    SystemExit
+        When the command ends, with its exit code, or with 1 after an error.
+    """
+    common.run_app(app)
 
 
 if __name__ == "__main__":
-    app()
+    main()

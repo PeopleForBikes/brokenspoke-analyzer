@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from importlib import metadata
 from typing import TYPE_CHECKING
 
@@ -42,11 +43,11 @@ def test_help_lists_the_subcommands() -> None:
         assert subcommand in result.output
 
 
-def test_app_exposes_the_version_option() -> None:
-    """Ensure the app exposes ``--version``."""
+def test_app_exposes_the_global_options() -> None:
+    """Ensure the app exposes ``--version``, ``-v`` and ``--verbose``."""
     command = typer.main.get_command(main.app)
     names = {opt for param in command.params for opt in param.opts}
-    assert "--version" in names
+    assert {"--version", "-v", "--verbose"} <= names
 
 
 def test_version_prints_the_distribution_version() -> None:
@@ -93,3 +94,67 @@ def test_s3_warms_the_bucket(
     store = build_store.return_value
     assert store.cache is create_s3_store.return_value
     run_downloads.assert_awaited_once_with(store, cache_only=True, clear_osm=False)
+
+
+def run_main(monkeypatch: pytest.MonkeyPatch, *args: str) -> int | str | None:
+    """Run the console script with ``args`` and return its exit code."""
+    monkeypatch.setattr(sys, "argv", ["bna-cache-warmer", *args])
+    with pytest.raises(SystemExit) as exit_info:
+        main.main()
+    return exit_info.value.code
+
+
+def test_console_script_runs_main() -> None:
+    """Ensure ``bna-cache-warmer`` starts from ``main``, which formats the errors."""
+    (script,) = metadata.entry_points(group="console_scripts", name="bna-cache-warmer")
+    assert script.load() is main.main
+
+
+@pytest.mark.usefixtures("build_store")
+@pytest.mark.parametrize("flags", [[], ["-v"]])
+def test_main_hides_the_stack_trace_below_debug(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    run_downloads: AsyncMock,
+    flags: list[str],
+) -> None:
+    """Ensure an error is one record on stderr, without a trace, below DEBUG."""
+    run_downloads.side_effect = RuntimeError("no network")
+    assert run_main(monkeypatch, *flags, "local") == 1
+    output = capsys.readouterr()
+    assert "RuntimeError: no network" in output.err
+    assert "Run again with -vv to see the stack trace." in output.err
+    assert "Traceback" not in output.err
+    assert output.out == ""
+
+
+@pytest.mark.usefixtures("build_store")
+@pytest.mark.parametrize("flags", [["-vv"], ["-vvv"]])
+def test_main_raises_the_error_from_debug(
+    monkeypatch: pytest.MonkeyPatch, run_downloads: AsyncMock, flags: list[str]
+) -> None:
+    """Ensure the error propagates, so Typer prints its stack trace."""
+    run_downloads.side_effect = RuntimeError("no network")
+    monkeypatch.setattr(sys, "argv", ["bna-cache-warmer", *flags, "local"])
+    with pytest.raises(RuntimeError, match="no network"):
+        main.main()
+
+
+def test_main_without_arguments_prints_the_help(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    run_downloads: AsyncMock,
+) -> None:
+    """Ensure ``main`` alone does not warm the local cache."""
+    run_main(monkeypatch)
+    output = capsys.readouterr()
+    assert "Usage:" in output.out + output.err
+    run_downloads.assert_not_called()
+
+
+def test_main_exits_2_on_an_unknown_subcommand(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Ensure a usage error is reported by Typer, not as an unexpected error."""
+    assert run_main(monkeypatch, "unknown") == 2
+    assert "Run again with -vv" not in capsys.readouterr().err
