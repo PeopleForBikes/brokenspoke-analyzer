@@ -1,7 +1,7 @@
 ---
 title: aiohttp ignores proxy settings unless the session trusts the environment
 date: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-17
 category: integration-issues
 status: active
 tags: [aiohttp, proxy, trust-env, netrc, nono, sandbox]
@@ -12,7 +12,8 @@ modules:
     packages/cache-warmer/src/bna/cache_warmer/main.py,
     packages/lib/tests/core/test_downloader.py,
   ]
-related: []
+related:
+  [specs/learnings/test-failures/local-http-server-unreachable-in-nono.md]
 superseded_by:
 ---
 
