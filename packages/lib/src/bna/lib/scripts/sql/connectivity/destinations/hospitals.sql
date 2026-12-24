@@ -67,14 +67,15 @@ SELECT
     name,
     way
 FROM neighborhood_osm_full_point
-WHERE
+WHERE (
     amenity IN ('hospitals', 'hospital')
     OR healthcare = 'hospital'
-    AND NOT EXISTS (
-        SELECT 1
-        FROM neighborhood_hospitals AS s
-        WHERE ST_Intersects(s.geom_poly, neighborhood_osm_full_point.way)
-    )
+)
+AND NOT EXISTS (
+    SELECT 1
+    FROM neighborhood_hospitals AS s
+    WHERE ST_Intersects(s.geom_poly, neighborhood_osm_full_point.way)
+)
 ORDER BY osm_id, way;
 
 -- index
