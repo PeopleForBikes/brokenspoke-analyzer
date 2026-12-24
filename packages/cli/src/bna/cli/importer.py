@@ -54,14 +54,11 @@ def neighborhood(
     country: common.Country,
     city: common.City,
     region: common.Region = None,
-    buffer: common.Buffer = common.DEFAULT_BUFFER,
 ) -> None:
     """Import neighborhood data."""
     # Make MyPy happy.
     if not region:
         raise ValueError("`region` must be set")
-    if not buffer:
-        raise ValueError("`buffer` must be set")
 
     ingestor.neighborhood_wrapper(
         city=city,
