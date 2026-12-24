@@ -81,13 +81,13 @@ Issue:
     compare with Requirement 1.
   - _Requirements: 1.1, 1.2, 1.3, 1.6_
 
-- [ ] 5. Add the verbosity to `bna-bench`
-  - [ ] 5.1 Change the command line
+- [x] 5. Add the verbosity to `bna-bench`
+  - [x] 5.1 Change the command line
     - In `packages/bench/src/bna/bench/main.py`, add the `verbose` parameter to
       the callback, call `load_env_file()` there instead of in `main()`, and
       update the docstring of `main()`.
     - _Requirements: 2.1, 2.2, 4.1, 4.3, 4.4, 4.5, 4.6_
-  - [ ] 5.2 Test it in `packages/bench/tests/test_main.py`
+  - [x] 5.2 Test it in `packages/bench/tests/test_main.py`
     - Add the autouse fixture that `design.md` describes.
     - Run `test_unexpected_exception_exits_2` without a flag and with `-vv`, and
       add the case where `load_env_file` raises an error.
