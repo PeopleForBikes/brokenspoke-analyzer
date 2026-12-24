@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from importlib import metadata
-from typing import TYPE_CHECKING
+from typing import (
+    TYPE_CHECKING,
+    Any,
+)
 
 import pytest
 import typer
@@ -56,6 +61,8 @@ def test_command_exposes_the_options() -> None:
         "--with-parts",
         "--worldpop-year",
         "--version",
+        "-v",
+        "--verbose",
     } <= names
 
 
@@ -147,3 +154,79 @@ def test_pads_the_fips_code_of_a_us_city(
     result = runner.invoke(app, [str(path)])
     assert result.exit_code == 0, result.output
     assert compose.call_args.kwargs["fips_code"] == "0423620"
+
+
+def run_app(monkeypatch: pytest.MonkeyPatch, *args: str) -> int | str | None:
+    """Run the console script with ``args`` and return its exit code."""
+    monkeypatch.setattr(sys, "argv", ["bna-batch", *args])
+    with pytest.raises(SystemExit) as exit_info:
+        main.app()
+    return exit_info.value.code
+
+
+@pytest.mark.parametrize("flags", [[], ["-v"]])
+def test_app_hides_the_stack_trace_below_debug(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    compose: MagicMock,
+    batch_file: pathlib.Path,
+    flags: list[str],
+) -> None:
+    """Ensure an error is one record on stderr, without a trace, below DEBUG."""
+    compose.side_effect = RuntimeError("no docker")
+    assert run_app(monkeypatch, *flags, str(batch_file)) == 1
+    output = capsys.readouterr()
+    assert "RuntimeError: no docker" in output.err
+    assert "Run again with -vv to see the stack trace." in output.err
+    assert "Traceback" not in output.err
+    assert output.out == ""
+
+
+@pytest.mark.parametrize("flags", [["-vv"], ["-vvv"]])
+def test_app_raises_the_error_from_debug(
+    monkeypatch: pytest.MonkeyPatch,
+    compose: MagicMock,
+    batch_file: pathlib.Path,
+    flags: list[str],
+) -> None:
+    """Ensure the error propagates, so Typer prints its stack trace."""
+    compose.side_effect = RuntimeError("no docker")
+    monkeypatch.setattr(sys, "argv", ["bna-batch", *flags, str(batch_file)])
+    with pytest.raises(RuntimeError, match="no docker"):
+        main.app()
+
+
+def test_app_exits_2_on_an_unknown_option(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Ensure a usage error is reported by Typer, not as an unexpected error."""
+    assert run_app(monkeypatch, "--unknown") == 2
+    assert "Run again with -vv" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("flags", "capture_output"),
+    [([], True), (["-v"], False)],
+)
+def test_app_shows_docker_output_when_verbose(
+    monkeypatch: pytest.MonkeyPatch,
+    batch_file: pathlib.Path,
+    flags: list[str],
+    *,
+    capture_output: bool,
+) -> None:
+    """Ensure ``-v`` lets ``docker compose up`` write to the terminal."""
+    calls: list[tuple[list[str], dict[str, Any]]] = []
+
+    def fake_run(args: list[str], **kwargs: Any) -> None:
+        calls.append((args, kwargs))
+        raise subprocess.CalledProcessError(1, args)
+
+    # ``main`` changes both: restore them after the test.
+    monkeypatch.setenv("BNA_EXPERIMENTAL", "")
+    monkeypatch.setenv("BNA_CACHING_STRATEGY", "")
+    monkeypatch.setattr(main.run_with.subprocess, "run", fake_run)
+    assert run_app(monkeypatch, *flags, str(batch_file)) == 1
+    up_args, up_kwargs = calls[0]
+    assert up_args == ["docker", "compose", "up", "-d", "--wait"]
+    assert up_kwargs["capture_output"] is capture_output

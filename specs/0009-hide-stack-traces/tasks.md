@@ -56,13 +56,13 @@ Issue:
       exits with 2.
     - _Requirements: 1.1, 1.2, 1.3, 1.6, 2.1, 3.3, 5.1, 5.2_
 
-- [ ] 3. Adopt it in `bna-batch`
-  - [ ] 3.1 Change the command line
+- [x] 3. Adopt it in `bna-batch`
+  - [x] 3.1 Change the command line
     - In `packages/batch/src/bna/batch/main.py`, add the `verbose` parameter,
       remove the call to `common.configure_logging(0)`, make `app()` call
       `common.run_app`, and describe `-v`, `--verbose` in the module docstring.
     - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 2.3, 6.2_
-  - [ ] 3.2 Test it in `packages/batch/tests/test_main.py`
+  - [x] 3.2 Test it in `packages/batch/tests/test_main.py`
     - `main.app()` with `compose` raising an error: the same cases as task 2.2.
     - `run_with.compose` itself, with `run_with.subprocess.run` replaced by a
       function that records its arguments and raises
