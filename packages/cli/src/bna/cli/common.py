@@ -1,5 +1,6 @@
 """Defines the values shared amongst the CLI modules."""
 
+import logging
 import pathlib
 import re
 from datetime import (
@@ -14,6 +15,10 @@ from typing import (
 lazy from collections.abc import Callable
 
 import typer
+from loguru import logger
+from rich.console import Console
+from rich.logging import RichHandler
+from rich.markup import escape
 
 from bna.lib import (
     constant,
@@ -37,6 +42,9 @@ DEFAULT_DOCKER_IMAGE = "azavea/pfb-network-connectivity:0.19.0"
 DEFAULT_EXPORT_DIR = pathlib.Path("./results").resolve()
 DEFAULT_LODES_YEAR = 2022
 DEFAULT_WORLDPOP_YEAR: int = datetime.now(tz=UTC).year
+
+# Level of the logger, set by `configure_logging`.
+log_level = logging.WARNING
 
 
 def normalize_fips_code(value: str) -> str:
@@ -120,6 +128,85 @@ def resolve_fips_code(country: str, region: str | None, fips_code: str) -> str:
     if not region or fips_code == DEFAULT_CITY_FIPS_CODE:
         raise ValueError("`state` and `fips_code` are required for US cities")
     return fips_code
+
+
+def configure_logging(verbosity: int) -> None:
+    """Send the log records to stderr, from the level that ``-v`` flags ask for.
+
+    It replaces every handler of the logger, and sets ``log_level``, which the
+    other modules must read as ``common.log_level`` when they run: importing the
+    name itself would keep its first value.
+
+    Parameters
+    ----------
+    verbosity
+        Number of ``-v`` flags given on the command line.
+    """
+    global log_level  # noqa: PLW0603
+    # Remove any predefined logger.
+    logger.remove()
+
+    # The log level gets adjusted by adding/removing `-v` flags:
+    #   None    : Initial log level is WARNING.
+    #   -v      : INFO
+    #   -vv     : DEBUG
+    #   -vvv    : TRACE
+    initial_log_level = logging.WARNING
+    log_level = max(initial_log_level - verbosity * 10, 0)
+
+    # Add the logger, on stderr so that logs never mix with a command's output.
+    logger.add(
+        RichHandler(
+            console=Console(stderr=True),
+            markup=True,
+            rich_tracebacks=True,
+            tracebacks_show_locals=True,
+            log_time_format="[%X]",
+            locals_max_string=0,
+            locals_max_length=0,
+        ),
+        format="{message}",
+        level=log_level,
+        colorize=True,
+    )
+
+
+def run_app(app: Callable[[], object]) -> None:
+    """Run a console script, showing an error's stack trace only when debugging.
+
+    Below the DEBUG log level (fewer than two ``-v`` flags), an unexpected
+    exception is logged on stderr as a single error, with a hint to rerun with
+    ``-vv``, and the script exits with 1. At DEBUG or TRACE, the exception
+    propagates and Typer prints its full stack trace, exiting with 1 as well.
+
+    Parameters
+    ----------
+    app
+        Callable that parses the command line and runs it, such as a Typer app.
+
+    Raises
+    ------
+    SystemExit
+        When the command ends, with its exit code, or with 1 after an error.
+
+    Examples
+    --------
+    >>> run_app(lambda: print("done"))
+    done
+    """
+    # An error raised before the options are parsed is reported like the others,
+    # whatever the level that a previous call left.
+    configure_logging(0)
+    try:
+        app()
+    except Exception as e:
+        if log_level <= logging.DEBUG:
+            raise
+        # The handler reads Rich markup: print the message literally.
+        message = escape(str(e))
+        error = f"{type(e).__name__}: {message}" if message else type(e).__name__
+        logger.error(f"{error}\nRun again with -vv to see the stack trace.")
+        raise SystemExit(1) from None
 
 
 # Default Typer Arguments/Options.
@@ -217,6 +304,18 @@ SpeedLimit = Annotated[
     typer.Option(min=1, help="override the city default speed limit (in mph)"),
 ]
 State = Annotated[str | None, typer.Argument(help="US state")]
+Verbose = Annotated[
+    int | None,
+    typer.Option(
+        "--verbose",
+        "-v",
+        help="Set logger's verbosity.",
+        count=True,
+        callback=configure_logging,
+        # Set the level before the other options run, such as `--version`.
+        is_eager=True,
+    ),
+]
 WithBundle = Annotated[bool, typer.Option(help="bundle all the files in a zip archive")]
 WorldPopYear = Annotated[
     int,

@@ -1,13 +1,8 @@
 """Define the top-level commands."""
 
-import logging
 from typing import Annotated
 
 import typer
-from loguru import logger
-from rich.console import Console
-from rich.logging import RichHandler
-from rich.markup import escape
 
 from bna.cli import (
     cache,
@@ -23,41 +18,6 @@ from bna.cli import (
 
 # Create the CLI app.
 app = typer.Typer(no_args_is_help=True, help="Run a BNA analysis.")
-log_level = logging.WARNING
-
-
-def _verbose_callback(value: int) -> None:
-    """Configure the logger and the verbosity of the subcommands."""
-    global log_level  # noqa: PLW0603
-    # Remove any predefined logger.
-    logger.remove()
-
-    # The log level gets adjusted by adding/removing `-v` flags:
-    #   None    : Initial log level is WARNING.
-    #   -v      : INFO
-    #   -vv     : DEBUG
-    #   -vvv    : TRACE
-    initial_log_level = logging.WARNING
-    log_level = max(initial_log_level - value * 10, 0)
-
-    # Add the logger, on stderr so that logs never mix with a command's output.
-    logger.add(
-        RichHandler(
-            console=Console(stderr=True),
-            markup=True,
-            rich_tracebacks=True,
-            tracebacks_show_locals=True,
-            log_time_format="[%X]",
-            locals_max_string=0,
-            locals_max_length=0,
-        ),
-        format="{message}",
-        level=log_level,
-        colorize=True,
-    )
-
-    # Set when the option is parsed, so that the subcommands read it at run time.
-    run_with.verbose = value > 0
 
 
 @app.callback()
@@ -70,16 +30,7 @@ def callback(
             callback=common.version_callback("bna-cli"),
         ),
     ] = None,
-    verbose: Annotated[  # noqa: ARG001
-        int | None,
-        typer.Option(
-            "--verbose",
-            "-v",
-            help="Set logger's verbosity.",
-            count=True,
-            callback=_verbose_callback,
-        ),
-    ] = 0,
+    verbose: common.Verbose = 0,  # noqa: ARG001
 ) -> None:
     """Define callback to configure global flags."""
     return
@@ -114,12 +65,4 @@ def main() -> None:
     SystemExit
         When the command ends, with its exit code, or with 1 after an error.
     """
-    try:
-        app()
-    except Exception as e:
-        if log_level <= logging.DEBUG:
-            raise
-        message = escape(str(e))
-        error = f"{type(e).__name__}: {message}" if message else type(e).__name__
-        logger.error(f"{error}\nRun again with -vv to see the stack trace.")
-        raise SystemExit(1) from None
+    common.run_app(app)

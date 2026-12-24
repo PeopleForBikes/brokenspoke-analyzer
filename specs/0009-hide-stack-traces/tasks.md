@@ -12,8 +12,8 @@ Issue:
 
 ## Tasks
 
-- [ ] 1. Share the logger setup and the error handling of `bna`
-  - [ ] 1.1 Move the code
+- [x] 1. Share the logger setup and the error handling of `bna`
+  - [x] 1.1 Move the code
     - In `packages/cli/src/bna/cli/common.py`, add `log_level`,
       `configure_logging`, `run_app` and `Verbose`, as in `design.md`, with full
       docstrings.
@@ -28,7 +28,7 @@ Issue:
       the import of `root`, so that both still work after this task. Tasks 2 and
       3 remove these calls.
     - _Requirements: 2.2, 3.1, 3.2, 3.3_
-  - [ ] 1.2 Test the shared code
+  - [x] 1.2 Test the shared code
     - Run `packages/cli/tests/test_root.py` and
       `packages/cli/tests/test_run_with.py`, which must pass unmodified.
     - In `packages/cli/tests/test_common.py`, test that `configure_logging` sets
@@ -37,8 +37,8 @@ Issue:
       on stderr with exit code 1, even after a call to `configure_logging(2)`.
     - _Requirements: 1.1, 1.3, 1.4, 1.5, 1.6, 2.2, 3.1_
 
-- [ ] 2. Adopt it in `bna-cache-warmer`
-  - [ ] 2.1 Change the command line
+- [x] 2. Adopt it in `bna-cache-warmer`
+  - [x] 2.1 Change the command line
     - In `packages/cache-warmer/src/bna/cache_warmer/main.py`, add the `verbose`
       parameter to the callback, remove the calls to
       `common.configure_logging(0)`, replace the body and the docstring of
@@ -46,7 +46,7 @@ Issue:
     - In `packages/cache-warmer/pyproject.toml`, point the console script to
       `bna.cache_warmer.main:main`, then run `uv sync --all-extras --dev`.
     - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 5.1, 5.2, 5.3_
-  - [ ] 2.2 Test it in `packages/cache-warmer/tests/test_main.py`
+  - [x] 2.2 Test it in `packages/cache-warmer/tests/test_main.py`
     - `main.main()` with `local`, `_run_downloads` raising an error: one line on
       stderr, nothing on stdout and exit code 1 for no flag and `-v`; the error
       propagates for `-vv` and `-vvv`.
@@ -56,13 +56,13 @@ Issue:
       exits with 2.
     - _Requirements: 1.1, 1.2, 1.3, 1.6, 2.1, 3.3, 5.1, 5.2_
 
-- [ ] 3. Adopt it in `bna-batch`
-  - [ ] 3.1 Change the command line
+- [x] 3. Adopt it in `bna-batch`
+  - [x] 3.1 Change the command line
     - In `packages/batch/src/bna/batch/main.py`, add the `verbose` parameter,
       remove the call to `common.configure_logging(0)`, make `app()` call
       `common.run_app`, and describe `-v`, `--verbose` in the module docstring.
     - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 2.3, 6.2_
-  - [ ] 3.2 Test it in `packages/batch/tests/test_main.py`
+  - [x] 3.2 Test it in `packages/batch/tests/test_main.py`
     - `main.app()` with `compose` raising an error: the same cases as task 2.2.
     - `run_with.compose` itself, with `run_with.subprocess.run` replaced by a
       function that records its arguments and raises
@@ -71,7 +71,7 @@ Issue:
     - Add `--verbose` to `test_command_exposes_the_options`.
     - _Requirements: 1.1, 1.2, 1.3, 1.6, 2.1, 2.3, 3.4_
 
-- [ ] 4. Checkpoint - the scripts that hide the stack trace
+- [x] 4. Checkpoint - the scripts that hide the stack trace
   - Run `uv run pytest packages/cli packages/cache-warmer packages/batch`.
   - Prove that the new tests guard the change: write `typer.run(main)` back in
     `app()` of `packages/batch/src/bna/batch/main.py`, check that the one-line
@@ -81,13 +81,13 @@ Issue:
     compare with Requirement 1.
   - _Requirements: 1.1, 1.2, 1.3, 1.6_
 
-- [ ] 5. Add the verbosity to `bna-bench`
-  - [ ] 5.1 Change the command line
+- [x] 5. Add the verbosity to `bna-bench`
+  - [x] 5.1 Change the command line
     - In `packages/bench/src/bna/bench/main.py`, add the `verbose` parameter to
       the callback, call `load_env_file()` there instead of in `main()`, and
       update the docstring of `main()`.
     - _Requirements: 2.1, 2.2, 4.1, 4.3, 4.4, 4.5, 4.6_
-  - [ ] 5.2 Test it in `packages/bench/tests/test_main.py`
+  - [x] 5.2 Test it in `packages/bench/tests/test_main.py`
     - Add the autouse fixture that `design.md` describes.
     - Run `test_unexpected_exception_exits_2` without a flag and with `-vv`, and
       add the case where `load_env_file` raises an error.
@@ -96,7 +96,7 @@ Issue:
     - The existing tests of the `.env` file must pass unmodified.
     - _Requirements: 2.1, 2.2, 3.2, 4.1, 4.2, 4.3, 4.4, 4.5_
 
-- [ ] 6. Update the changelog
+- [x] 6. Update the changelog
   - In the `Unreleased` section of `CHANGELOG.md`, add under **Added** the
     `-v/--verbose` option of the three scripts, and under **Changed** the
     one-line error of `bna-cache-warmer` and `bna-batch`, with the advice to
@@ -107,7 +107,7 @@ Issue:
     since the number of the pull request is not known yet.
   - _Requirements: 6.1_
 
-- [ ] 7. Checkpoint - the whole workspace
+- [x] 7. Checkpoint - the whole workspace
   - Run `just ci`.
   - Run the bench command of the Testing Strategy of `design.md`, without a flag
     and with `-vv`: both print the stack trace and exit with 2.

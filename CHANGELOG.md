@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning].
 
 - `import all` and `import osm` gained the `--city-speed-limit` option of
   `prepare` and `run`. [#1360]
+- `bna-cache-warmer`, `bna-batch` and `bna-bench` gained the `-v/--verbose`
+  option of `bna`. [#1383]
 
 ### Changed
 
@@ -22,6 +24,12 @@ and this project adheres to [Semantic Versioning].
 - Accepted a low-stress route between two census blocks that is at most 250 m
   longer than the shortest one, as well as one at most 1.25 times as long.
   [#1418]
+- `bna-cache-warmer` and `bna-batch` show an unexpected error as one
+  `<Type>: <message>` line, as `bna` does. Pass `-vv` to see its stack trace,
+  for example in unattended runs, whose logs no longer hold it. [#1383]
+- `bna.cache_warmer.main.main()` is now the entry point of `bna-cache-warmer`
+  and no longer warms the local cache: run `bna-cache-warmer local` instead.
+  [#1383]
 
 ### Fixed
 
@@ -53,6 +61,7 @@ and this project adheres to [Semantic Versioning].
 [#1355]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1355
 [#1357]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1357
 [#1107]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1107
+[#1383]: https://github.com/PeopleForBikes/brokenspoke-analyzer/issues/1383
 [#1396]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1396
 [#1418]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1418
 
