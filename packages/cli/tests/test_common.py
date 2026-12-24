@@ -1,5 +1,7 @@
 """Test the values shared amongst the CLI modules."""
 
+import logging
+
 import pytest
 import typer
 
@@ -93,3 +95,38 @@ def test_resolve_fips_code_rejects_an_invalid_us_code() -> None:
     """Ensure a US city's FIPS code that is not 1 to 7 digits is refused."""
     with pytest.raises(typer.BadParameter):
         common.resolve_fips_code("usa", "new mexico", "12a4")
+
+
+@pytest.mark.parametrize(
+    ("verbosity", "level"),
+    [
+        pytest.param(0, logging.WARNING, id="no flag"),
+        pytest.param(1, logging.INFO, id="-v"),
+        pytest.param(2, logging.DEBUG, id="-vv"),
+        pytest.param(3, logging.NOTSET, id="-vvv"),
+        pytest.param(4, logging.NOTSET, id="-vvvv"),
+    ],
+)
+def test_configure_logging_sets_the_level(verbosity: int, level: int) -> None:
+    """Ensure each ``-v`` flag lowers the level by one step, down to 0."""
+    common.configure_logging(verbosity)
+    assert common.log_level == level
+
+
+def test_run_app_reports_an_error_raised_before_the_options_are_parsed(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Ensure such an error is one line, whatever level a previous call left."""
+
+    def fail() -> None:
+        raise RuntimeError("no app")
+
+    common.configure_logging(2)
+    with pytest.raises(SystemExit) as exit_info:
+        common.run_app(fail)
+    assert exit_info.value.code == 1
+    output = capsys.readouterr()
+    assert "RuntimeError: no app" in output.err
+    assert "Run again with -vv to see the stack trace." in output.err
+    assert "Traceback" not in output.err
+    assert output.out == ""

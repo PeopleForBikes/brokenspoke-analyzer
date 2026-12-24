@@ -33,10 +33,7 @@ import rich
 import typer
 from pyrosm import data
 
-from bna.cli import (
-    common,
-    root,
-)
+from bna.cli import common
 from bna.lib import (
     datastore,
     file_utils,
@@ -229,7 +226,7 @@ def local(
     clear_osm: ClearOsm = False,
 ) -> None:
     """Warm the local user cache using the existing cache-warmer pipeline."""
-    root._verbose_callback(0)
+    common.configure_logging(0)
     bna_store = _build_store(mirror)
     asyncio.run(_run_downloads(bna_store, cache_only=True, clear_osm=clear_osm))
 
@@ -242,14 +239,14 @@ def s3(
     clear_osm: ClearOsm = False,
 ) -> None:
     """Warm an S3 bucket directly from upstream artifact sources."""
-    root._verbose_callback(0)
+    common.configure_logging(0)
     bna_store = _build_s3_store(bucket, mirror)
     asyncio.run(_run_downloads(bna_store, cache_only=True, clear_osm=clear_osm))
 
 
 def main() -> None:
     """Run the default cache-warmer behavior for backwards compatibility."""
-    root._verbose_callback(0)
+    common.configure_logging(0)
     bna_store = _build_store(mirror=None)
     asyncio.run(_run_downloads(bna_store, cache_only=True))
 

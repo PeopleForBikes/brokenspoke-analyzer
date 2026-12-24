@@ -12,8 +12,8 @@ Issue:
 
 ## Tasks
 
-- [ ] 1. Share the logger setup and the error handling of `bna`
-  - [ ] 1.1 Move the code
+- [x] 1. Share the logger setup and the error handling of `bna`
+  - [x] 1.1 Move the code
     - In `packages/cli/src/bna/cli/common.py`, add `log_level`,
       `configure_logging`, `run_app` and `Verbose`, as in `design.md`, with full
       docstrings.
@@ -28,7 +28,7 @@ Issue:
       the import of `root`, so that both still work after this task. Tasks 2 and
       3 remove these calls.
     - _Requirements: 2.2, 3.1, 3.2, 3.3_
-  - [ ] 1.2 Test the shared code
+  - [x] 1.2 Test the shared code
     - Run `packages/cli/tests/test_root.py` and
       `packages/cli/tests/test_run_with.py`, which must pass unmodified.
     - In `packages/cli/tests/test_common.py`, test that `configure_logging` sets
