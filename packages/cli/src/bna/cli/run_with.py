@@ -1,6 +1,7 @@
 """Define the run-with sub-command."""
 
 import asyncio
+import logging
 import pathlib
 import subprocess
 from importlib import resources
@@ -28,7 +29,6 @@ from bna.lib.core import (
 from bna.lib.database import dbcore
 
 app = typer.Typer()
-verbose: bool = False
 
 
 def remove_containers() -> None:
@@ -78,7 +78,7 @@ def compose(
         subprocess.run(
             ["docker", "compose", "up", "-d", "--wait"],
             check=True,
-            capture_output=not verbose,
+            capture_output=common.log_level >= logging.WARNING,
         )
         configure.docker(database_url)
         export_dir_: pathlib.Path | None = asyncio.run(

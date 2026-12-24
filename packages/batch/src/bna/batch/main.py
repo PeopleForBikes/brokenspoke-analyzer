@@ -63,7 +63,6 @@ import typer
 
 from bna.cli import (
     common,
-    root,
     run_with,
 )
 from bna.lib import (
@@ -101,7 +100,7 @@ def main(
 ) -> None:
     """Process a batch of cities."""
     # Disable logging.
-    root._verbose_callback(0)
+    common.configure_logging(0)
 
     # Enable experimental features.
     os.environ["BNA_EXPERIMENTAL"] = "1"
