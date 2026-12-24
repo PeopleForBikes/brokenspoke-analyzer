@@ -37,8 +37,8 @@ Issue:
       on stderr with exit code 1, even after a call to `configure_logging(2)`.
     - _Requirements: 1.1, 1.3, 1.4, 1.5, 1.6, 2.2, 3.1_
 
-- [ ] 2. Adopt it in `bna-cache-warmer`
-  - [ ] 2.1 Change the command line
+- [x] 2. Adopt it in `bna-cache-warmer`
+  - [x] 2.1 Change the command line
     - In `packages/cache-warmer/src/bna/cache_warmer/main.py`, add the `verbose`
       parameter to the callback, remove the calls to
       `common.configure_logging(0)`, replace the body and the docstring of
@@ -46,7 +46,7 @@ Issue:
     - In `packages/cache-warmer/pyproject.toml`, point the console script to
       `bna.cache_warmer.main:main`, then run `uv sync --all-extras --dev`.
     - _Requirements: 1.1, 1.2, 1.3, 2.1, 2.2, 5.1, 5.2, 5.3_
-  - [ ] 2.2 Test it in `packages/cache-warmer/tests/test_main.py`
+  - [x] 2.2 Test it in `packages/cache-warmer/tests/test_main.py`
     - `main.main()` with `local`, `_run_downloads` raising an error: one line on
       stderr, nothing on stdout and exit code 1 for no flag and `-v`; the error
       propagates for `-vv` and `-vvv`.
