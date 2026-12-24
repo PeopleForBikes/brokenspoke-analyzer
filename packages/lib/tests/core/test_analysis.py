@@ -46,3 +46,19 @@ def test_create_synthetic_population_from_file(tmp_path: pathlib.Path) -> None:
     assert len(population) > 0
     assert set(population["POP20"]) == {50}
     assert population.geometry.intersects(area.geometry.iloc[0]).all()
+
+
+def test_set_city_speed_limit_preserves_leading_zeros(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Ensure leading zeros in FIPS codes are preserved and matched verbatim."""
+    speedlimit_csv = tmp_path / "city_fips_speed.csv"
+    speedlimit_csv.write_text(
+        "city,state,fips_code_city,speed\noakland,ca,0653000,25\nother,ca,653000,30\n"
+    )
+
+    analysis.set_city_speed_limit(tmp_path, "oakland", "ca", "0653000", 20)
+
+    assert speedlimit_csv.read_text() == (
+        "city,state,fips_code_city,speed\noakland,ca,0653000,20\nother,ca,653000,30\n"
+    )
