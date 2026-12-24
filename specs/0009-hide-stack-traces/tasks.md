@@ -107,7 +107,7 @@ Issue:
     since the number of the pull request is not known yet.
   - _Requirements: 6.1_
 
-- [ ] 7. Checkpoint - the whole workspace
+- [x] 7. Checkpoint - the whole workspace
   - Run `just ci`.
   - Run the bench command of the Testing Strategy of `design.md`, without a flag
     and with `-vv`: both print the stack trace and exit with 2.
