@@ -77,9 +77,8 @@ def compose(
     try:
         subprocess.run(
             ["docker", "compose", "up", "-d", "--wait"],
-            stderr=subprocess.PIPE,
-            stdout=subprocess.PIPE if verbose else None,
             check=True,
+            capture_output=not verbose,
             text=True,
             errors="replace",
         )
