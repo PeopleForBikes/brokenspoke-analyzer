@@ -111,7 +111,7 @@ def compose(
         )
     except subprocess.CalledProcessError as e:
         if stderr := e.stderr:
-            logger.error(stderr)
+            logger.error(escape(stderr))
         raise
     finally:
         try:
