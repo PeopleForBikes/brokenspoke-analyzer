@@ -2,7 +2,6 @@
 
 from typing import Annotated
 
-import rich
 import typer
 from loguru import logger
 
@@ -12,7 +11,6 @@ from bna.lib import (
 )
 
 app = typer.Typer()
-console = rich.get_console()
 
 
 @app.command()
@@ -27,7 +25,7 @@ def clean(
     ] = False,
 ) -> None:
     """Clean the cache directory."""
-    console.log("[green]Cleaning cache...")
+    common.console.log("[green]Cleaning cache...")
     cache_dir = file_utils.get_user_cache_dir()
     result = file_utils.delete_folder_contents_safe(
         cache_dir,

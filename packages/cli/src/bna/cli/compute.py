@@ -5,7 +5,6 @@ from importlib import (
     resources,
 )
 
-import rich
 import typer
 from loguru import logger
 
@@ -23,7 +22,6 @@ from bna.lib.core import (
 from bna.lib.database import dbcore
 
 app = typer.Typer()
-console = rich.get_console()
 
 
 @app.command(name="compute")
@@ -63,7 +61,9 @@ def compute_cmd(
     output_srid = utils.get_srid(boundary_file.resolve(strict=True))
     logger.debug(f"{output_srid=}")
 
-    with console.status("[green]Running the full analysis (may take a while)..."):
+    with common.console.status(
+        "[green]Running the full analysis (may take a while)..."
+    ):
         compute.parts(
             buffer=buffer,
             city_default_speed=city_default_speed,
@@ -73,4 +73,4 @@ def compute_cmd(
             output_srid=output_srid,
             sql_script_dir=sql_script_dir,
         )
-        console.log(f"Analysis for {slug} complete.")
+        common.console.log(f"Analysis for {slug} complete.")

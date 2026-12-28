@@ -5,7 +5,6 @@ import pathlib
 import subprocess
 from importlib import resources
 
-import rich
 import typer
 from loguru import logger
 from rich.markup import escape
@@ -166,13 +165,11 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
     # Prepare the database connection.
     engine = dbcore.create_psycopg_engine(database_url)
 
-    # Prepare the Rich output.
-    console = rich.get_console()
     msg = [f"[bold bright_blue]Processing {country}"]
     if region:
         msg.append(region)
     msg.append(f"{city} ({fips_code})")
-    console.log(", ".join(msg))
+    common.console.log(", ".join(msg))
 
     # Prepare.
     logger.debug(f"{data_dir=}")
@@ -194,8 +191,8 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
     )
 
     # Import.
-    console.log("[green]Importing input files into the database...")
-    with console.status("Importing..."):
+    common.console.log("[green]Importing input files into the database...")
+    with common.console.status("Importing..."):
         _, _, slug = analysis.osmnx_query(country, city, region)
         input_dir = data_dir / slug
         await ingestor.all_wrapper(
@@ -210,7 +207,7 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
         )
 
     # Compute.
-    console.log("[green]Computing the data...")
+    common.console.log("[green]Computing the data...")
     traversable = resources.files("bna.lib.scripts.sql")
     res = pathlib.Path(traversable._paths[0])  # # ty:ignore[missing-attribute]
     sql_script_dir = res.resolve(strict=True)  # noqa: ASYNC240
@@ -224,7 +221,7 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
     _, _, import_jobs = analysis.derive_state_info(region)
     logger.debug(f"{import_jobs=}")
 
-    with console.status("[green]Computing..."):
+    with common.console.status("Computing..."):
         compute.parts(
             buffer=buffer,
             city_default_speed=city_default_speed,
@@ -237,7 +234,7 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
         )
 
     # Export.
-    console.log("[green]Exporting the results...")
+    common.console.log("[green]Exporting the results...")
     if with_export == exporter.Exporter.none:
         return None
     if with_export == exporter.Exporter.local:

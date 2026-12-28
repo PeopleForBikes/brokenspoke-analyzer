@@ -14,6 +14,7 @@ from typing import (
 lazy from collections.abc import Callable
 
 import typer
+from rich.console import Console
 
 from bna.lib import (
     constant,
@@ -37,6 +38,8 @@ DEFAULT_DOCKER_IMAGE = "azavea/pfb-network-connectivity:0.19.0"
 DEFAULT_EXPORT_DIR = pathlib.Path("./results").resolve()
 DEFAULT_LODES_YEAR = 2022
 DEFAULT_WORLDPOP_YEAR: int = datetime.now(tz=UTC).year
+
+console = Console(stderr=True)
 
 
 def normalize_fips_code(value: str) -> str:

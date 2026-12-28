@@ -29,9 +29,9 @@ from typing import Annotated
 
 import aiohttp
 import pycountry
-import rich
 import typer
 from pyrosm import data
+from rich.console import Console
 
 from bna.cli import (
     common,
@@ -79,7 +79,7 @@ async def _run_downloads(
     clear_osm: bool = False,
 ) -> None:
     """Run the download pipeline using the provided BNADataStore."""
-    console = rich.get_console()
+    console = Console(stderr=True)
 
     async with downloader.create_session() as session:
         console.log("Downloading state speed limits")

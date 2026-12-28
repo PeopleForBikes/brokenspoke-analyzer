@@ -212,7 +212,7 @@ async def test_prepare_reports_failed_lodes_autodetection(
     with pytest.raises(ValueError, match="no LODES data"):
         await prepare.prepare_(**prepare_kwargs(tmp_path))
 
-    assert "Autodetection failed: no LODES data." in capsys.readouterr().out
+    assert "Autodetection failed: no LODES data." in capsys.readouterr().err
     (store,) = FakeStore.instances
     assert "census_blocks:35" not in store.calls
 
