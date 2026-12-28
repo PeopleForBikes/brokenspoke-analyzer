@@ -77,8 +77,11 @@ def compose(
     try:
         subprocess.run(
             ["docker", "compose", "up", "-d", "--wait"],
+            stderr=subprocess.PIPE,
+            stdout=subprocess.PIPE if verbose else None,
             check=True,
-            capture_output=not verbose,
+            text=True,
+            errors="replace",
         )
         configure.docker(database_url)
         export_dir_: pathlib.Path | None = asyncio.run(
@@ -107,14 +110,20 @@ def compose(
                 worldpop_year=worldpop_year,
             ),
         )
-    except BaseException:
-        # A failed cleanup must not replace the error that stopped the analysis.
+    except subprocess.CalledProcessError as e:
+        if stderr := e.stderr:
+            logger.error(stderr)
+        raise
+    finally:
         try:
             remove_containers()
         except (OSError, subprocess.CalledProcessError) as e:
-            logger.warning(f"Docker cleanup failed: {escape(str(e))}")
-        raise
-    remove_containers()
+            if context := e.__context__:
+                # A failed cleanup must not replace the error that stopped the analysis.
+                logger.warning(f"Docker cleanup failed: {escape(str(e))}")
+                raise context from None
+            raise
+
     return export_dir_
 
 
