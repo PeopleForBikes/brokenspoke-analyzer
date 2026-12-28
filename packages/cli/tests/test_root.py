@@ -2,14 +2,41 @@
 
 import sys
 from importlib import metadata
+from typing import Any, Self
 
 import pytest
 import typer
+from sqlalchemy import exc
 from typer.testing import CliRunner
 
 from bna.cli import root
+from bna.lib.database import dbcore
 
 runner = CliRunner()
+
+
+class FailingConnection:
+    """Reject every query the way PostgreSQL rejects a script."""
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        pass
+
+    def execute(self, statement: Any) -> None:
+        raise exc.ProgrammingError(
+            statement.text,
+            None,
+            RuntimeError("missing"),
+        )
+
+
+class FailingEngine:
+    """Fail every transaction with a database error."""
+
+    def begin(self) -> FailingConnection:
+        return FailingConnection()
 
 
 def test_help_lists_the_subcommands() -> None:
@@ -85,6 +112,33 @@ def test_main_hides_the_stack_trace_below_debug(
     assert "Run again with -vv to see the stack trace." in output.err
     assert "Traceback" not in output.err
     assert "raise error" not in output.err
+    assert output.out == ""
+
+
+@pytest.mark.parametrize("flags", [[], ["-v"]])
+def test_main_shows_the_database_cause_without_the_sql(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+    flags: list[str],
+) -> None:
+    """Ensure a rejected script shows its cause without the script itself."""
+    script = "\n".join(f"SELECT {line};" for line in range(4000))
+    script += "\nSELECT LEAK_MARKER_9f3a;"
+    with pytest.raises(exc.ProgrammingError) as excinfo:
+        dbcore.execute_query(FailingEngine(), script)  # ty: ignore[invalid-argument-type]
+
+    error = excinfo.value
+    assert error.statement is None
+    assert "missing" in str(error)
+    assert "LEAK_MARKER_9f3a" not in str(error)
+    app = failing_app(error)
+
+    assert run_main(monkeypatch, app, *flags, "fail") == 1
+    output = capsys.readouterr()
+    assert "missing" in output.err
+    assert "LEAK_MARKER_9f3a" not in output.err
+    assert "Run again with -vv to see the stack trace." in output.err
+    assert "Traceback" not in output.err
     assert output.out == ""
 
 

@@ -15,6 +15,8 @@ from sqlalchemy import exc
 from bna.lib.database import dbcore
 
 if TYPE_CHECKING:
+    import pathlib
+
     from pytest_mock import MockerFixture
     from sqlalchemy import TextClause
 
@@ -108,6 +110,47 @@ class FakeServer:
         if "pending_restart" in sql:
             return FakeResult(self.pending_restart if self.loaded_at else [])
         raise AssertionError(f"unexpected query: {sql}")
+
+
+class FailingConnection:
+    """Reject every query the way PostgreSQL rejects a script."""
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        pass
+
+    def execute(self, statement: TextClause) -> None:
+        raise exc.ProgrammingError(
+            statement.text,
+            None,
+            psycopg.errors.SyntaxError('syntax error at or near "SELECT"'),
+        )
+
+
+class FailingEngine:
+    """Fail every transaction with a database error."""
+
+    def begin(self) -> FailingConnection:
+        return FailingConnection()
+
+
+def test_sql_file_error_keeps_only_the_cause(tmp_path: pathlib.Path) -> None:
+    """Ensure a rejected script's error has the database cause, not the script."""
+    script = "\n".join(f"SELECT {line};" for line in range(4000))
+    script += "\nSELECT LEAK_MARKER_9f3a;"
+    sqlfile = tmp_path / "score_inputs.sql"
+    sqlfile.write_text(script)
+
+    with pytest.raises(exc.ProgrammingError) as excinfo:
+        dbcore.execute_sql_file(FailingEngine(), sqlfile)  # ty: ignore[invalid-argument-type]
+
+    error = excinfo.value
+    assert error.statement is None
+    assert "syntax error" in str(error)
+    assert "LEAK_MARKER_9f3a" not in str(error)
+    assert isinstance(error.orig, psycopg.errors.SyntaxError)
 
 
 def test_reload_waits_for_the_reload(mocker: MockerFixture) -> None:
