@@ -2,7 +2,10 @@
 
 import sys
 from importlib import metadata
-from typing import Any, Self
+from typing import (
+    Any,
+    Self,
+)
 
 import pytest
 import typer
