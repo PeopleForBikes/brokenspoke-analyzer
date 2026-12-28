@@ -120,7 +120,7 @@ def compose(
             if ctx := e.__context__:
                 # A failed cleanup must not replace the error that stopped the analysis.
                 logger.warning(
-                    f"Docker cleanup also failed: {escape(str(e))} "
+                    f"Docker cleanup also failed: {escape(str(e))}\n"
                     f"This happened while handling the {escape(type(ctx).__name__)}."
                 )
                 raise ctx from None
