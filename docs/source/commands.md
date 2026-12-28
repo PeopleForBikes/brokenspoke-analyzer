@@ -312,7 +312,7 @@ bna import all "united states" "santa rosa" "new mexico" 3570670 --data-dir data
 - `--lodes-year` _lodes-year_
   - Year to use to retrieve US job data.
 
-    Defaults to 2022
+    Defaults to the latest year found in the data directory.
 
 ### import neighborhood
 

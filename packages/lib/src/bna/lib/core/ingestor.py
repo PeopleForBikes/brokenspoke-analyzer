@@ -1,6 +1,7 @@
 """Define functions that will be use to ingest the data."""
 
 import pathlib
+import re
 import subprocess
 from enum import Enum
 from importlib import resources
@@ -15,7 +16,6 @@ from bna.lib import (
 )
 from bna.lib.core import (
     analysis,
-    downloader,
     runner,
 )
 from bna.lib.database import dbcore
@@ -247,6 +247,50 @@ def retrieve_boundary_box(engine: Engine) -> tuple[float, float, float, float]:
         )
 
 
+def latest_prepared_lodes_year(input_dir: pathlib.Path, state_abbrev: str) -> int:
+    """
+    Return the latest year of the LODES files prepared for a US state.
+
+    Only the years with every part of the data count. The files are the ones
+    ``bna prepare`` stored, so that no network access is needed.
+
+    Parameters:
+        input_dir: the folder of the prepared files.
+        state_abbrev: the state's two-letter abbreviation.
+
+    Returns:
+        The year.
+
+    Raises:
+        FileNotFoundError: the folder holds no complete year for the state.
+
+    Examples:
+        >>> import pathlib
+        >>> import tempfile
+        >>> with tempfile.TemporaryDirectory() as tmp:
+        ...     input_dir = pathlib.Path(tmp)
+        ...     for name in ("nm_od_main_JT00_2022.csv", "nm_od_aux_JT00_2022.csv"):
+        ...         (input_dir / name).touch()
+        ...     latest_prepared_lodes_year(input_dir, "NM")
+        2022
+    """
+    state_abbrev = state_abbrev.lower()
+    years_by_part = []
+    for part in LODESPart:
+        pattern = re.compile(
+            rf"{re.escape(state_abbrev)}_od_{part.value}_JT00_(\d{{4}})\.csv"
+        )
+        matches = (pattern.fullmatch(p.name) for p in input_dir.iterdir())
+        years_by_part.append({int(m[1]) for m in matches if m})
+    years = set.intersection(*years_by_part)
+    if not years:
+        raise FileNotFoundError(
+            f"no complete LODES job data for the state of '{state_abbrev}' in "
+            f"{input_dir}: run `bna prepare` first"
+        )
+    return max(years)
+
+
 async def import_jobs(
     engine: Engine,
     state_abbrev: str,
@@ -256,7 +300,8 @@ async def import_jobs(
     """
     Import all jobs from US census data.
 
-    This function is idempotent. The data will be recreated every time.
+    This function is idempotent. The data will be recreated every time. Without a
+    year, the latest one prepared in the input folder is imported.
     """
     state_abbrev = state_abbrev.lower()
     # Puerto Rico is part of the US but the US Census Bureau never collected
@@ -265,13 +310,9 @@ async def import_jobs(
         logger.warning(f"There is no LODES data for the state of '{state_abbrev}'")
         return
 
-    # Autodetect latest LODES year if not specified.
+    # Use the latest prepared LODES year if not specified.
     if not lodes_year:
-        async with downloader.create_session() as session:
-            lodes_year = await downloader.autodetect_latest_lodes_year(
-                session,
-                state_abbrev,
-            )
+        lodes_year = latest_prepared_lodes_year(input_dir, state_abbrev)
 
     for part in LODESPart:
         csvfile = input_dir / f"{state_abbrev}_od_{part.value}_JT00_{lodes_year}.csv"
