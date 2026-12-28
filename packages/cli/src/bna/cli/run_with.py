@@ -117,10 +117,13 @@ def compose(
         try:
             remove_containers()
         except (OSError, subprocess.CalledProcessError) as e:
-            if context := e.__context__:
+            if ctx := e.__context__:
                 # A failed cleanup must not replace the error that stopped the analysis.
-                logger.warning(f"Docker cleanup failed: {escape(str(e))}")
-                raise context from None
+                logger.warning(
+                    f"Docker cleanup also failed: {escape(str(e))} "
+                    f"This happened while handling the {escape(type(ctx).__name__)}."
+                )
+                raise ctx from None
             raise
 
     return export_dir_
