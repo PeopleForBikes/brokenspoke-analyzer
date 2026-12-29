@@ -639,8 +639,8 @@ def test_cli_callbacks_run_in_order(
 ) -> None:
     """Ensure country parsing runs before region and FIPS validation."""
     result = runner.invoke(app, args)
-    assert result.exit_code == 0, result.output
-    assert result.output == f"{expected}\n"
+    assert result.exit_code == 0, result.stdout
+    assert result.stdout == f"{expected}\n"
 
 
 @pytest.mark.parametrize(
