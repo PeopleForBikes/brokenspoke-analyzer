@@ -4,12 +4,10 @@ from typing import Annotated
 
 import rich
 import typer
-from loguru import logger
+lazy from loguru import logger
 
 from bna.cli import common
-from bna.lib import (
-    file_utils,
-)
+lazy from bna.lib import file_utils
 
 app = typer.Typer()
 console = rich.get_console()

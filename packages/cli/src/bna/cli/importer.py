@@ -1,14 +1,12 @@
 """Define the import sub-command."""
 
-import asyncio
 from typing import Annotated
+lazy import asyncio
 
 import typer
 
 from bna.cli import common
-from bna.lib.core import (
-    ingestor,
-)
+lazy from bna.lib.core import ingestor
 
 StateAbbreviation = Annotated[str, typer.Argument(help="two-letter US state name")]
 

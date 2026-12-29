@@ -1,24 +1,22 @@
 """Defines the values shared amongst the CLI modules."""
 
 import pathlib
-import re
 from datetime import (
     UTC,
     datetime,
 )
-from importlib import metadata
 from typing import (
     Annotated,
     TypedDict,
 )
+lazy import re
 lazy from collections.abc import Callable
+lazy from importlib import metadata
 
 import typer
 
-from bna.lib import (
-    constant,
-    utils,
-)
+from bna.lib import constant
+lazy from bna.lib import utils
 
 # Default constants shared with the library.
 DEFAULT_BUFFER = constant.DEFAULT_BUFFER

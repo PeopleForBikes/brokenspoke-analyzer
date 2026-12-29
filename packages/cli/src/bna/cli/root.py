@@ -4,10 +4,10 @@ import logging
 from typing import Annotated
 
 import typer
-from loguru import logger
-from rich.console import Console
-from rich.logging import RichHandler
-from rich.markup import escape
+lazy from loguru import logger
+lazy from rich.console import Console
+lazy from rich.logging import RichHandler
+lazy from rich.markup import escape
 
 from bna.cli import (
     cache,

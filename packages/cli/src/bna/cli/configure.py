@@ -5,8 +5,8 @@ from typing import Annotated
 import rich
 import typer
 
-from bna.lib.database import dbcore
 lazy from bna.cli import common
+lazy from bna.lib.database import dbcore
 
 Cores = Annotated[int, typer.Argument(help="number of cores")]
 MemoryMB = Annotated[int, typer.Argument(help="memory amount in MB")]

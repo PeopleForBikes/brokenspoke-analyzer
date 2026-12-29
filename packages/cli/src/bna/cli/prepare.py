@@ -1,18 +1,18 @@
 """Define the prepare sub-command."""
 
-import asyncio
 import pathlib
+lazy import asyncio
 
-import rich
 import typer
-from loguru import logger
+lazy import rich
+lazy from loguru import logger
 
 from bna.cli import common
-from bna.lib import (
+lazy from bna.lib import (
     datastore,
     utils,
 )
-from bna.lib.core import (
+lazy from bna.lib.core import (
     analysis,
     downloader,
     runner,

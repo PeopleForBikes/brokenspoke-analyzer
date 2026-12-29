@@ -30,15 +30,13 @@ import tempfile
 import typing
 from typing import TYPE_CHECKING
 
-import boto3
-import yarl
-from loguru import logger
-from obstore.store import from_url
+lazy import boto3
+lazy import yarl
+lazy from loguru import logger
+lazy from obstore.store import from_url
 
-from bna.lib.core import (
-    runner,
-)
-from bna.lib.database import dbcore
+lazy from bna.lib.core import runner
+lazy from bna.lib.database import dbcore
 
 if TYPE_CHECKING:
     from obstore.store import ObjectStore
