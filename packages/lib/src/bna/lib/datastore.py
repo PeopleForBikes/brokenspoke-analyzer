@@ -23,6 +23,7 @@ from osmnx import (
     settings,
 )
 from osmnx._errors import InsufficientResponseError
+from rich.markup import escape
 
 from bna.lib import (
     constant,
@@ -337,9 +338,8 @@ class BNADataStore:
                 return
             except (obstore_exceptions.BaseError, OSError) as exc:
                 logger.warning(
-                    "failed to delete partial cache object %s: %s",
-                    path,
-                    exc,
+                    f"failed to delete partial cache object "
+                    f"{escape(path)}: {escape(str(exc))}"
                 )
             return
 
@@ -351,15 +351,14 @@ class BNADataStore:
                 return
             except (obstore_exceptions.BaseError, OSError) as exc:
                 logger.warning(
-                    "failed to delete partial cache object %s: %s",
-                    path,
-                    exc,
+                    f"failed to delete partial cache object "
+                    f"{escape(path)}: {escape(str(exc))}"
                 )
             return
 
         logger.warning(
-            "cache store does not support delete; partial artifact may remain: %s",
-            path,
+            f"cache store does not support delete; "
+            f"partial artifact may remain: {escape(path)}"
         )
 
     async def fetch_to_cache(
