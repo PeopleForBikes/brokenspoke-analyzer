@@ -130,7 +130,7 @@ def read_cities(csv_file: pathlib.Path) -> list[City]:
             no city.
     """
     try:
-        with csv_file.open(newline="", encoding="utf-8") as f:
+        with csv_file.open(newline="", encoding="utf-8-sig") as f:
             reader = csv.DictReader(f)
             missing = [
                 c for c in REQUIRED_COLUMNS if c not in (reader.fieldnames or [])

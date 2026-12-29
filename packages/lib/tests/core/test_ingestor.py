@@ -109,7 +109,7 @@ def test_retrieve_city_speed_limit_finds_the_prepared_non_us_speed(
 ) -> None:
     """Ensure the import looks up the FIPS code ``prepare`` wrote for a non-US city."""
     analysis.change_speed_limit(tmp_path, "orange", "ZZ", 25)
-    with (tmp_path / "city_fips_speed.csv").open() as f:
+    with (tmp_path / "city_fips_speed.csv").open(newline="", encoding="utf-8-sig") as f:
         (row,) = csv.DictReader(f)
     queries: list[str] = []
     monkeypatch.setattr(
