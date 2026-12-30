@@ -61,8 +61,13 @@ def create_session() -> aiohttp.ClientSession:
         ...     async with create_session() as session:
         ...         return session.timeout
         >>> t = asyncio.run(timeout())
-        >>> (t.total, t.connect, t.sock_connect, t.sock_read)
-        (None, 120, 30, 60)
+        >>> (t.total, t.connect, t.sock_connect, t.sock_read) == (
+        ...     None,
+        ...     DOWNLOAD_SETUP_TIMEOUT,
+        ...     DOWNLOAD_CONNECT_TIMEOUT,
+        ...     DOWNLOAD_READ_TIMEOUT,
+        ... )
+        True
     """
     timeout = aiohttp.ClientTimeout(
         total=None,
