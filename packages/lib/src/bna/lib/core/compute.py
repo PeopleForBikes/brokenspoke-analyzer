@@ -231,6 +231,20 @@ class BlockRoad:
     buffer: int = 15
     # Minimum length road must overlap with block buffer to be associated .
     min_length: int = 30
+    # Minimum length of a road inside the block for it to count as the block's.
+    min_inside_length: int = 1
+    # Otherwise, minimum share of the road's length within the buffer.
+    min_band_share: float = 0.5
+
+
+@dataclasses.dataclass
+class Detour:
+    """Define how much longer a low-stress route may be than the shortest one."""
+
+    # Maximum ratio of the low-stress cost to the shortest cost.
+    max_ratio: float = 1.25
+    # Otherwise, maximum extra length of the low-stress route, in meters.
+    max_extra_length: int = 250
 
 
 @dataclasses.dataclass
@@ -274,6 +288,7 @@ def connectivity(  # noqa: PLR0915
     tolerance = Tolerance()
     path_constraint = PathConstraint()
     block_road = BlockRoad()
+    detour = Detour()
     score = Score()
 
     # Prepare the paths.
@@ -290,6 +305,8 @@ def connectivity(  # noqa: PLR0915
     bind_params = {
         "block_road_buffer": block_road.buffer,
         "block_road_min_length": block_road.min_length,
+        "block_road_min_inside_length": block_road.min_inside_length,
+        "block_road_min_band_share": block_road.min_band_share,
         "nb_output_srid": output_srid,
     }
     dbcore.execute_sql_file(engine, sql_script, bind_params)
@@ -341,6 +358,8 @@ def connectivity(  # noqa: PLR0915
     logger.info("CONNECTIVITY: Connected census blocks")
     sql_script = sql_connectivity_script_dir / "connected_census_blocks.sql"
     bind_params = {
+        "detour_max_ratio": detour.max_ratio,
+        "detour_max_extra_length": detour.max_extra_length,
         "nb_max_trip_distance": max_trip_distance,
         "nb_output_srid": output_srid,
     }

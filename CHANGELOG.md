@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning].
   directory. [#1336]
 - Removed the unused `tdg_id` column of `neighborhood_ways`. [#1330]
 - Numbered the paths by `road_id` and the destinations by `osm_id`. [#1330]
+- Accepted a low-stress route between two census blocks that is at most 250 m
+  longer than the shortest one, as well as one at most 1.25 times as long.
+  [#1418]
 
 ### Fixed
 
@@ -38,6 +41,8 @@ and this project adheres to [Semantic Versioning].
 - Fix bug in identifying one-way contraflow and two-way cycle tracks. [#1107]
 - `configure` reloads the database configuration, so that the settings it writes
   take effect, and warns about the ones that need a restart. [#1357]
+- Connected census blocks at low stress only through a low-stress route, from
+  the roads that belong to each block. [#1396]
 
 [#1163]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306
@@ -48,6 +53,8 @@ and this project adheres to [Semantic Versioning].
 [#1355]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1355
 [#1357]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1357
 [#1107]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1107
+[#1396]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1396
+[#1418]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1418
 
 ## [3.3.0] - 2026-10-29
 
