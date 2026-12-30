@@ -232,7 +232,10 @@ values in the options.
 - `--lodes-year` _lodes-year_
   - Year to use to retrieve US job data.
 
-    Defaults to 2022.
+    Defaults to autodetecting latest available year.
+
+    _Note: LODES data is not available for US territories (American Samoa, Guam,
+    Northern Marina Islands, Puerto Rico, and the US Virgin Islands)._
 
 - `--mirror` _mirror_
   - Use a mirror to fetch the US census files.
@@ -314,6 +317,9 @@ bna import all "united states" "santa rosa" "new mexico" 3570670 --data-dir data
 
     Defaults to the latest year found in the data directory.
 
+    _Note: LODES data is not available for US territories (American Samoa, Guam,
+    Northern Marina Islands, Puerto Rico, and the US Virgin Islands)._
+
 ### import neighborhood
 
 Import neighborhood data.
@@ -346,6 +352,14 @@ bna import jobs [OPTIONS] STATE_ABBREVIATION
   - Set the database URL
 
     May also be set with the `DATABASE_URL` environment variable.
+
+- `--lodes-year` _lodes-year_
+  - Year to use to retrieve US job data.
+
+    Defaults to the latest year found in the data directory.
+
+    _Note: LODES data is not available for US territories (American Samoa, Guam,
+    Northern Marina Islands, Puerto Rico, and the US Virgin Islands)._
 
 ### import osm
 
@@ -674,7 +688,10 @@ bna run "united states" "santa rosa" "new mexico" 3570670
 - `--lodes-year` _lodes-year_ <
   - Year to use to retrieve US job data.
 
-    Defaults to 2022.
+    Defaults to autodetecting latest available year.
+
+    _Note: LODES data is not available for US territories (American Samoa, Guam,
+    Northern Marina Islands, Puerto Rico, and the US Virgin Islands)._
 
 - `--max-trip-distance` _max-trip-distance_
   - Distance maximal of a trip.
@@ -794,7 +811,10 @@ environment.
 - `--lodes-year` _lodes-year_
   - Year to use to retrieve US job data.
 
-    Defaults to 2022.
+    Defaults to autodetecting latest available year.
+
+    _Note: LODES data is not available for US territories (American Samoa, Guam,
+    Northern Marina Islands, Puerto Rico, and the US Virgin Islands)._
 
 - `--max-trip-distance` _max-trip-distance_
   - Distance maximal of a trip.

@@ -4,13 +4,32 @@ import asyncio
 from typing import Annotated
 
 import typer
+lazy import us
 
 from bna.cli import common
 from bna.lib.core import (
     ingestor,
 )
 
-StateAbbreviation = Annotated[str, typer.Argument(help="two-letter US state name")]
+
+def resolve_state_abbr(abbr: str) -> str:
+    """Resolve US state abbreviation and validate."""
+    state_abbrs = {s.abbr for s in us.states.STATES}
+    state_abbrs.add("DC")
+    territory_abbrs = {t.abbr for t in us.states.TERRITORIES}
+    if abbr.upper() in territory_abbrs:
+        raise typer.BadParameter(f"There is no LODES data for '{abbr}'")
+    if abbr.upper() not in state_abbrs:
+        raise typer.BadParameter(f"'{abbr}'")
+    return abbr.lower()
+
+
+StateAbbreviation = Annotated[
+    str,
+    typer.Argument(
+        help="two-letter US state abbreviation", callback=resolve_state_abbr
+    ),
+]
 
 app = typer.Typer()
 

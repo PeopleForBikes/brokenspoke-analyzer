@@ -75,6 +75,47 @@ def prepare_city_file(
         )
 
 
+def has_jobs_data(abbr_or_fips: str) -> bool:
+    """Return whether LODES jobs data is available for a state or territory.
+
+    LODES data is not available US territories.
+
+    Args:
+        abbr_or_fips: Either the two-letter abbreviation, case-insensitive
+        (e.g. "AL" or "al"), or a two-digit FIPS code as a string (e.g. "01").
+
+    Returns:
+        False if the input is a US territory or ``NON_US_STATE_ABBREV``, True otherwise.
+        The input is not otherwise validated.
+
+    Examples:
+        >>> has_jobs_data('ZZ')
+        False
+        >>> has_jobs_data('al')
+        True
+        >>> has_jobs_data('01')
+        True
+        >>> has_jobs_data('gu')
+        False
+        >>> has_jobs_data('72')
+        False
+    """
+    return abbr_or_fips.lower() not in {
+        "as",  # American Samoa
+        "60",
+        "gu",  # Guam
+        "66",
+        "mp",  # Northern Mariana Islands
+        "69",
+        "pr",  # Puerto Rico
+        "72",
+        "vi",  # U.S. Virgin Islands
+        "78",
+        "zz",  # NON_US_STATE_ABBREV
+        "00",
+    }
+
+
 def state_info(state: str) -> tuple[str, str]:
     """
     Given a state, returns the corresponding abbreviation and FIPS code.
@@ -125,16 +166,14 @@ def derive_state_info(state: str | None) -> tuple[str, str, bool]:
             raise ValueError("no 'state' was provided")  # noqa: TRY301
         state_abbrev, state_fips = state_info(state)
 
-        # The US Census Bureau never collected employment data for the following
-        # FIPS codes, so we are just skipping them.
-        run_import_jobs = state_fips not in {"60", "66", "69", "72", "78"}
+        # The US Census Bureau never collected employment data for US territories
+        # so we are just skipping them.
+        jobs_data = has_jobs_data(state_abbrev)
     except ValueError:
-        run_import_jobs = False
-        state_abbrev, state_fips = (
-            runner.NON_US_STATE_ABBREV,
-            runner.NON_US_STATE_FIPS,
-        )
-    return (state_abbrev, state_fips, run_import_jobs)
+        jobs_data = False
+        state_abbrev = runner.NON_US_STATE_ABBREV
+        state_fips = runner.NON_US_STATE_FIPS
+    return (state_abbrev, state_fips, jobs_data)
 
 
 def ensure_gdf_class_boundary(gdf: gpd.GeoDataFrame) -> None:

@@ -5,7 +5,7 @@ This is a small utility to warm-up you cache with US data.
 
 The cache will be populated with the following items:
     - US 2020 Census blocks
-    - US 2022 LODES data (employment)
+    - US Latest Available LODES data (employment)
     - US 2025 Census Places
     - US 2025 Census County Subdivisions
     - US Water blocks
@@ -87,10 +87,10 @@ async def _run_downloads(
         console.log("Downloading city speed limits")
         await bna_store.download_city_speed_limits(session, cache_only=cache_only)
 
-        # Download US Census data.
-        for i, (fips, abbr) in enumerate(us.states.mapping("fips", "abbr").items()):
-            if fips in {"60", "66", "69", "72", "78"}:
-                continue
+        # Download US Census data for States and DC only.
+        for i, (fips, abbr) in enumerate(
+            us.states.mapping("fips", "abbr", states=us.states.STATES).items()
+        ):
             with console.status(
                 f"[{i + 1}/{len(us.states.STATES)}] Processing {abbr} ({fips})",
             ):
