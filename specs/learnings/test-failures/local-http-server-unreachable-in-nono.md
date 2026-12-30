@@ -1,7 +1,7 @@
 ---
 title: Tests that connect to a local HTTP server fail in the nono sandbox
 date: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-30
 category: test-failures
 status: active
 tags: [nono, sandbox, no-proxy, localhost, aiohttp, pytest]
@@ -56,7 +56,7 @@ Two settings combine:
   environment on 2026-12-17; where nono takes the `NO_PROXY` value from was not
   checked).
 - `create_session()` trusts the environment
-  (`packages/lib/src/bna/lib/core/downloader.py:68`), so aiohttp honors
+  (`packages/lib/src/bna/lib/core/downloader.py:78`), so aiohttp honors
   `NO_PROXY`: `get_env_proxy_for_url()` returns no proxy for a host that
   `urllib.request.proxy_bypass()` matches (aiohttp 3.14.5,
   `aiohttp/helpers.py:324-326`, called from `aiohttp/client.py:816`). The
@@ -76,7 +76,7 @@ runs in CI.
 
 The fixture probes a direct connection before yielding the URL, and skips only
 on `PermissionError`, so a refused connection anywhere else still fails the test
-(`packages/lib/tests/core/test_downloader.py:86-93`):
+(`packages/lib/tests/core/test_downloader.py:88-93`):
 
 ```python
 try:
@@ -87,9 +87,12 @@ writer.close()
 await writer.wait_closed()
 ```
 
-In the sandbox, `just ci` then reports one skipped test. To exercise such a test
-there by hand, run it with `NO_PROXY= no_proxy=` and without the probe, so it
-goes through the proxy.
+In the sandbox, `just ci` then reports two skipped tests:
+`test_stalled_read_times_out` and `test_silent_proxy_times_out`. To exercise the
+stalled read there by hand, run it with `NO_PROXY= no_proxy=` and without the
+probe, so it goes through the proxy. This does not work for the silent proxy:
+the test connects directly to its own proxy on `127.0.0.1`, whatever `NO_PROXY`
+says, so run it outside the sandbox.
 
 ## Prevention
 
