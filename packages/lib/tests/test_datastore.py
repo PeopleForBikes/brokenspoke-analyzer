@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import os
 import pathlib
 import re
@@ -14,8 +15,10 @@ from typing import (
 
 import geopandas
 import pytest
+from loguru import logger
 from obstore import exceptions as obstore_exceptions
 from obstore.store import MemoryStore
+from rich.console import Console
 from shapely.geometry import box
 
 from bna.lib import (
@@ -454,8 +457,8 @@ async def test_fetch_to_a_writable_cache_leaves_only_the_file(
     assert (cache_dir / "census" / "new.txt").read_bytes() == b"downloaded"
 
 
-class FailingStore:
-    """A cache store refusing every write with a given error."""
+class FailingWriteStore:
+    """A cache store refusing every write with a given error, without delete."""
 
     def __init__(self, error: Exception) -> None:
         self.error = error
@@ -470,8 +473,54 @@ class FailingStore:
             await anext(data)  # ty:ignore[invalid-argument-type]
         raise self.error
 
+
+class FailingStore(FailingWriteStore):
+    """A cache store refusing writes, whose asynchronous delete succeeds."""
+
     async def delete_async(self, path: str) -> None:
         self.deleted.append(path)
+
+
+class FailingDeleteStore(FailingWriteStore):
+    """A cache store whose asynchronous delete fails with a given error."""
+
+    def __init__(self, error: Exception, delete_error: Exception) -> None:
+        super().__init__(error)
+        self.delete_error = delete_error
+
+    async def delete_async(self, path: str) -> None:
+        self.deleted.append(path)
+        raise self.delete_error
+
+
+class SyncDeleteStore(FailingWriteStore):
+    """A cache store whose only delete method is synchronous and fails."""
+
+    def __init__(self, error: Exception, delete_error: Exception) -> None:
+        super().__init__(error)
+        self.delete_error = delete_error
+
+    def delete(self, path: str) -> None:
+        self.deleted.append(path)
+        raise self.delete_error
+
+
+@pytest.fixture
+def warning_messages() -> Iterator[list[str]]:
+    """Capture warnings logged through loguru."""
+    messages: list[str] = []
+    handler_id = logger.add(messages.append, format="{message}", level="WARNING")
+    yield messages
+    logger.remove(handler_id)
+
+
+def render_markup(message: str) -> str:
+    """Render a log message the way the CLI's RichHandler does."""
+    output = io.StringIO()
+    Console(file=output, width=200, force_terminal=False).print(
+        message, markup=True, highlight=False
+    )
+    return output.getvalue()
 
 
 @pytest.mark.asyncio
@@ -510,6 +559,86 @@ async def test_fetch_to_a_full_cache_is_not_reported_as_read_only(
         )
 
     assert store.deleted == ["census/missing.txt"]
+
+
+@pytest.mark.asyncio
+async def test_failed_async_delete_warns_with_markup_escaped(
+    tmp_path: pathlib.Path, warning_messages: list[str]
+) -> None:
+    """Ensure a failed asynchronous delete logs its path and error literally."""
+    delete_error = OSError("[green]disk full[/green]")
+    store = FailingDeleteStore(
+        obstore_exceptions.GenericError("write failed"), delete_error
+    )
+    bna_store = datastore.BNADataStore(tmp_path, datastore.CacheType.USER_CACHE)
+    bna_store.cache = store
+    path = "census/[red]missing.txt"
+
+    with pytest.raises(obstore_exceptions.GenericError, match="write failed"):
+        await bna_store.fetch_to_cache(
+            cast("aiohttp.ClientSession", RecordingSession()),
+            "https://example.com/missing.txt",
+            path,
+        )
+
+    assert store.deleted == [path]
+    (message,) = warning_messages
+    rendered = render_markup(message)
+    assert "failed to delete partial cache object" in rendered
+    assert path in rendered
+    assert str(delete_error) in rendered
+
+
+@pytest.mark.asyncio
+async def test_failed_sync_delete_warns_with_markup_escaped(
+    tmp_path: pathlib.Path, warning_messages: list[str]
+) -> None:
+    """Ensure a failed synchronous delete logs its path and error literally."""
+    delete_error = OSError("[green]disk full[/green]")
+    store = SyncDeleteStore(
+        obstore_exceptions.GenericError("write failed"), delete_error
+    )
+    bna_store = datastore.BNADataStore(tmp_path, datastore.CacheType.USER_CACHE)
+    bna_store.cache = store
+    path = "census/[red]missing.txt"
+
+    with pytest.raises(obstore_exceptions.GenericError, match="write failed"):
+        await bna_store.fetch_to_cache(
+            cast("aiohttp.ClientSession", RecordingSession()),
+            "https://example.com/missing.txt",
+            path,
+        )
+
+    assert store.deleted == [path]
+    (message,) = warning_messages
+    rendered = render_markup(message)
+    assert "failed to delete partial cache object" in rendered
+    assert path in rendered
+    assert str(delete_error) in rendered
+
+
+@pytest.mark.asyncio
+async def test_missing_delete_warns_with_markup_escaped(
+    tmp_path: pathlib.Path, warning_messages: list[str]
+) -> None:
+    """Ensure a store without delete warns with its path literally."""
+    store = FailingWriteStore(obstore_exceptions.GenericError("write failed"))
+    bna_store = datastore.BNADataStore(tmp_path, datastore.CacheType.USER_CACHE)
+    bna_store.cache = store
+    path = "census/[red]missing.txt"
+
+    with pytest.raises(obstore_exceptions.GenericError, match="write failed"):
+        await bna_store.fetch_to_cache(
+            cast("aiohttp.ClientSession", RecordingSession()),
+            "https://example.com/missing.txt",
+            path,
+        )
+
+    (message,) = warning_messages
+    rendered = render_markup(message)
+    assert "cache store does not support delete" in rendered
+    assert "partial artifact may remain" in rendered
+    assert path in rendered
 
 
 def geocode_somewhere(monkeypatch: pytest.MonkeyPatch) -> None:
