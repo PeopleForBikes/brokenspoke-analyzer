@@ -51,9 +51,9 @@ async def test_session_has_no_total_timeout() -> None:
         timeout = session.timeout
 
     assert timeout.total is None
-    assert timeout.connect == 120
-    assert timeout.sock_connect == 30
-    assert timeout.sock_read == 60
+    assert timeout.connect == downloader.DOWNLOAD_SETUP_TIMEOUT
+    assert timeout.sock_connect == downloader.DOWNLOAD_CONNECT_TIMEOUT
+    assert timeout.sock_read == downloader.DOWNLOAD_READ_TIMEOUT
 
 
 @pytest_asyncio.fixture
