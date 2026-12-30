@@ -46,22 +46,22 @@ labels:
   # one-hue-per-semantic-cluster rule used elsewhere in this file.
   - name: "size/XS"
     color: "#00FF00"
-    description: "Extra small (0-9 lines of changes)"
+    description: "PR only: Extra small (0-9 lines of changes)"
   - name: "size/S"
     color: "#CCFF66"
-    description: "Small (10-29 lines of changes)"
+    description: "PR only: Small (10-29 lines of changes)"
   - name: "size/M"
     color: "#FFFF00"
-    description: "Medium (30-99 lines of changes)"
+    description: "PR only: Medium (30-99 lines of changes)"
   - name: "size/L"
     color: "#FF9933"
-    description: "Large (100-499 lines of changes)"
+    description: "PR only: Large (100-499 lines of changes)"
   - name: "size/XL"
     color: "#B60205"
-    description: "Extra large (500-999 lines of changes)"
+    description: "PR only: Extra large (500-999 lines of changes)"
   - name: "size/XXL"
     color: "#8B0000"
-    description: "Extra extra large (1000+ lines of changes)"
+    description: "PR only: Extra extra large (1000+ lines of changes)"
 
   # Experience.
   # Estimated effort for a team member already familiar with the codebase.
@@ -112,10 +112,69 @@ labels:
     color: "#DC143C"
     description: "Prevents PRs with this label from being merged"
 
+  # AI.
+  # The agent's work on issues and pull requests. One pink hue, used by no
+  # other family, distinct from the reds of kind/bug and status/* so that
+  # ai/needs-human does not read as one of them.
+  # ai/assisted (a person drove the agent and approved the text) and
+  # ai/authored (no person approved it) exclude each other. An ai/authored
+  # issue gets ai/ready only once a member vouches for it, by removing
+  # ai/authored and adding ai/ready.
+  - name: "ai/ready"
+    color: "#F472B6"
+    description: "Issue only: meets the readiness criteria; an agent may start"
+  - name: "ai/in-progress"
+    color: "#F472B6"
+    description: "Issue only: an agent run has started on it"
+  - name: "ai/needs-human"
+    color: "#F472B6"
+    description: "The agent run stopped and needs a person; reason in a comment"
+  - name: "ai/needs-spec"
+    color: "#F472B6"
+    description: "Issue only: too large or unclear; needs a spike or a spec"
+  - name: "ai/assisted"
+    color: "#F472B6"
+    description: "Written by a person working with an agent"
+  - name: "ai/authored"
+    color: "#F472B6"
+    description: "Written by an agent alone, in autonomous mode; not vouched for"
+  - name: "ai/assumptions"
+    color: "#F472B6"
+    description: "PR only: carries decisions the agent made alone; check them"
+
+  # Reviews.
+  # PR-only facet: who reviewed a pull request, a person or an agent. One
+  # green hue, used by no other family. review/human goes only on a pull
+  # request labeled ai/assisted or ai/authored: for one a person wrote
+  # alone, the review is implied.
+  - name: "review/human"
+    color: "#3CB371"
+    description: "PR only, with ai/assisted or ai/authored: a person reviewed every line the agent wrote"
+  - name: "review/agent"
+    color: "#3CB371"
+    description: "PR only: the agent review ran and its findings were handled"
+
   # Bots.
   # Left unprefixed on purpose: Dependabot auto-creates and applies a label
   # literally named "dependencies" by default. Renaming it would break that
   # integration unless Dependabot's config is also updated to match.
+  # Any other label Dependabot creates goes in this section too, or
+  # gh label-sync --delete-unmanaged deletes it. When a repository
+  # configures several package ecosystems, Dependabot also applies an
+  # ecosystem label (github_actions, javascript, python, rust, …). These keep
+  # the names, colors and descriptions Dependabot gives them.
   - name: "dependencies"
     color: "#0366d6"
     description: "Pull requests that update a dependency file"
+  - name: "github_actions"
+    color: "#000000"
+    description: "Pull requests that update GitHub Actions code"
+  - name: "javascript"
+    color: "#168700"
+    description: "Pull requests that update Javascript code"
+  - name: "python"
+    color: "#2b67c6"
+    description: "Pull requests that update Python code"
+  - name: "rust"
+    color: "#000000"
+    description: "Pull requests that update Rust code"

@@ -68,7 +68,7 @@ For example, the state of Texas is abbreviated "TX" and has a FIPS code of 48.
 This information can be found on the
 [census page](https://www.census.gov/library/reference/code-lists/ansi.html).
 
-For non-US cities, an abbreviation of "ZZ" is used, and a FIPS code of 91.
+For non-US cities, an abbreviation of "ZZ" is used, and a FIPS code of "00".
 
 ### Extra steps for non-US cities
 

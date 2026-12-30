@@ -120,8 +120,12 @@ def main(
         for row in reader:
             country = row["country"]
             city = row["city"]
+            # Check the FIPS code before the region defaults to the country, so
+            # that a US city without a state is refused, as by `bna run`.
+            fips_code = common.resolve_fips_code(
+                country, row.get("region"), row["fips_code"]
+            )
             region = row.get("region") or country
-            fips_code = row["fips_code"]
 
             # Run the analysis.
             run_with.compose(

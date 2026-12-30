@@ -1,6 +1,7 @@
 """Define functions that will be use to ingest the data."""
 
 import pathlib
+import re
 import subprocess
 from enum import Enum
 from importlib import resources
@@ -15,7 +16,6 @@ from bna.lib import (
 )
 from bna.lib.core import (
     analysis,
-    downloader,
     runner,
 )
 from bna.lib.database import dbcore
@@ -247,6 +247,50 @@ def retrieve_boundary_box(engine: Engine) -> tuple[float, float, float, float]:
         )
 
 
+def latest_prepared_lodes_year(input_dir: pathlib.Path, state_abbrev: str) -> int:
+    """
+    Return the latest year of the LODES files prepared for a US state.
+
+    Only the years with every part of the data count. The files are the ones
+    ``bna prepare`` stored, so that no network access is needed.
+
+    Parameters:
+        input_dir: the folder of the prepared files.
+        state_abbrev: the state's two-letter abbreviation.
+
+    Returns:
+        The year.
+
+    Raises:
+        FileNotFoundError: the folder holds no complete year for the state.
+
+    Examples:
+        >>> import pathlib
+        >>> import tempfile
+        >>> with tempfile.TemporaryDirectory() as tmp:
+        ...     input_dir = pathlib.Path(tmp)
+        ...     for name in ("nm_od_main_JT00_2022.csv", "nm_od_aux_JT00_2022.csv"):
+        ...         (input_dir / name).touch()
+        ...     latest_prepared_lodes_year(input_dir, "NM")
+        2022
+    """
+    state_abbrev = state_abbrev.lower()
+    years_by_part = []
+    for part in LODESPart:
+        pattern = re.compile(
+            rf"{re.escape(state_abbrev)}_od_{part.value}_JT00_(\d{{4}})\.csv"
+        )
+        matches = (pattern.fullmatch(p.name) for p in input_dir.iterdir())
+        years_by_part.append({int(m[1]) for m in matches if m})
+    years = set.intersection(*years_by_part)
+    if not years:
+        raise FileNotFoundError(
+            f"no complete LODES job data for the state of '{state_abbrev}' in "
+            f"{input_dir}: run `bna prepare` first"
+        )
+    return max(years)
+
+
 async def import_jobs(
     engine: Engine,
     state_abbrev: str,
@@ -256,7 +300,8 @@ async def import_jobs(
     """
     Import all jobs from US census data.
 
-    This function is idempotent. The data will be recreated every time.
+    This function is idempotent. The data will be recreated every time. Without a
+    year, the latest one prepared in the input folder is imported.
     """
     state_abbrev = state_abbrev.lower()
     # Puerto Rico is part of the US but the US Census Bureau never collected
@@ -265,13 +310,9 @@ async def import_jobs(
         logger.warning(f"There is no LODES data for the state of '{state_abbrev}'")
         return
 
-    # Autodetect latest LODES year if not specified.
+    # Use the latest prepared LODES year if not specified.
     if not lodes_year:
-        async with downloader.create_session() as session:
-            lodes_year = await downloader.autodetect_latest_lodes_year(
-                session,
-                state_abbrev,
-            )
+        lodes_year = latest_prepared_lodes_year(input_dir, state_abbrev)
 
     for part in LODESPart:
         csvfile = input_dir / f"{state_abbrev}_od_{part.value}_JT00_{lodes_year}.csv"
@@ -308,13 +349,14 @@ def manage_speed_limits(
     city_fips: str,
     state_speed_limits_csv: pathlib.Path,
     city_speed_limits_csv: pathlib.Path,
-    city_speed_limit_override: str | None = None,
+    city_speed_limit_override: int | None = None,
 ) -> None:
     """Manage the state and city speed limits.."""
     # Prepare speed tables.
-    sql_script_dir = pathlib.Path(script_dir._paths[0]) / "sql"  # # ty:ignore[missing-attribute]
-    speed_table_script = sql_script_dir / "speed_tables.sql"
-    dbcore.execute_sql_file(engine, speed_table_script)
+    with resources.as_file(
+        script_dir / "sql" / "speed_tables.sql"
+    ) as speed_table_script:
+        dbcore.execute_sql_file(engine, speed_table_script)
 
     # Manage state speed limit.
     logger.info("Importing state speed limits...")
@@ -348,31 +390,93 @@ def manage_speed_limits(
 
     # Save default values.
     logger.info("Saving speed limits into the database...")
-    query = (
-        f"INSERT INTO {RESIDENTIAL_SPEED_LIMIT_TABLE} "
-        "(state_fips_code, city_fips_code, state_speed,city_speed) "
-        f"VALUES ({state_fips}, {city_fips}, {state_default_speed_limit or 'NULL'}, "
-        f"{city_default_speed_limit or 'NULL'});"
+    save_speed_limits(
+        engine,
+        state_fips,
+        city_fips,
+        state_default_speed_limit,
+        city_default_speed_limit,
     )
-    dbcore.execute_query(engine, query)
 
     # Validate data to prevent moving forward with corrupted values.
     logger.info("Validating the speed data...")
-    retrieve_default_speed_limits(engine)
+    retrieve_default_speed_limit(engine)
 
 
-def retrieve_default_speed_limits(engine: Engine) -> tuple[int | None, int | None]:
-    """Retrieve the state and city default speed limits."""
+def save_speed_limits(
+    engine: Engine,
+    state_fips: str,
+    city_fips: str,
+    state_speed: int | str | None,
+    city_speed: int | str | None,
+) -> None:
+    """Save the speed limits of the city into the residential speed limit table.
+
+    The values are bound as parameters, so that the FIPS codes are stored as
+    the strings they are: written as SQL literals, ``04`` and ``0000000`` would
+    be read as the integers 4 and 0, and stored without their leading zeros.
+
+    Parameters
+    ----------
+    engine
+        Engine of the database.
+    state_fips
+        FIPS code of the state, ``00`` for a non-US city.
+    city_fips
+        FIPS code of the city, 7 digits, ``0000000`` for a non-US city.
+    state_speed
+        Default speed limit of the state, if any.
+    city_speed
+        Default speed limit of the city, if any.
+    """
+    query = text(
+        f"INSERT INTO {RESIDENTIAL_SPEED_LIMIT_TABLE} "
+        "(state_fips_code, city_fips_code, state_speed, city_speed) "
+        "VALUES (:state_fips, :city_fips, :state_speed, :city_speed);"
+    )
+    with engine.begin() as conn:
+        conn.execute(
+            query,
+            {
+                "state_fips": state_fips,
+                "city_fips": city_fips,
+                "state_speed": int(state_speed) if state_speed else None,
+                "city_speed": int(city_speed) if city_speed else None,
+            },
+        )
+
+
+def retrieve_default_speed_limit(engine: Engine) -> int:
+    """Retrieve the default residential speed limit.
+
+    Returns the city default if set, otherwise the state default.
+
+    Raises:
+        ValueError: If the table is empty, or if both the city and state
+            speeds are NULL.
+    """
     query = f"SELECT state_speed, city_speed FROM {RESIDENTIAL_SPEED_LIMIT_TABLE};"
     with engine.connect() as conn:
-        result = conn.execute(text(query))
-        row = result.first()
-        if row:
-            state_speed = int(row.state_speed) if row.state_speed else None
-            city_speed = int(row.city_speed) if row.city_speed else None
-            logger.debug(f"{state_speed=} | {city_speed=}")
-            return state_speed, city_speed
-        raise ValueError(f"no value found in the {RESIDENTIAL_SPEED_LIMIT_TABLE} table")
+        row = conn.execute(text(query)).first()
+
+        if row is None:
+            raise ValueError(
+                f"no value found in the {RESIDENTIAL_SPEED_LIMIT_TABLE} table"
+            )
+
+        state_speed = int(row.state_speed) if row.state_speed is not None else None
+        city_speed = int(row.city_speed) if row.city_speed is not None else None
+        logger.debug(f"{state_speed=} | {city_speed=}")
+
+        if city_speed is not None:
+            return city_speed
+        if state_speed is not None:
+            return state_speed
+
+        raise ValueError(
+            f"both state_speed and city_speed are NULL in the "
+            f"{RESIDENTIAL_SPEED_LIMIT_TABLE} table"
+        )
 
 
 def rename_neighborhood_tables(engine: Engine) -> None:
@@ -411,7 +515,7 @@ def import_osm_data(
     city_fips: str,
     state_speed_limits_csv: pathlib.Path,
     city_speed_limits_csv: pathlib.Path,
-    city_speed_limit_override: str | None = None,
+    city_speed_limit_override: int | None = None,
 ) -> None:
     """
     Import data related to OSM.
@@ -494,7 +598,7 @@ async def import_all(
     city_fips: str,
     state: str | None = None,
     lodes_year: int | None = None,
-    city_speed_limit_override: str | None = None,
+    city_speed_limit_override: int | None = None,
 ) -> None:
     """Import all the data."""
     import_neighborhood(
@@ -597,7 +701,7 @@ def osm_wrapper(
     database_url: str,
     fips_code: str,
     region: str,
-    city_speed_limit_override: str | None = None,
+    city_speed_limit_override: int | None = None,
 ) -> None:
     """
     Wrap the `import_osm_data` function.
@@ -647,7 +751,7 @@ async def all_wrapper(
     fips_code: str = constant.DEFAULT_CITY_FIPS_CODE,
     region: str,
     lodes_year: int | None = None,
-    city_speed_limit_override: str | None = None,
+    city_speed_limit_override: int | None = None,
 ) -> None:
     """
     Wrap the all the `import_*` functions.

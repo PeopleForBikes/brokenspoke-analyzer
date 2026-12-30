@@ -118,7 +118,7 @@ def derive_state_info(state: str | None) -> tuple[str, str, bool]:
 
     Examples:
         >>> assert ("TX", "48", True) == derive_state_info("texas")
-        >>> assert ("ZZ", "0", False) == derive_state_info("spain")
+        >>> assert ("ZZ", "00", False) == derive_state_info("spain")
     """
     try:
         if not state:

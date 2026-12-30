@@ -1,6 +1,7 @@
 """Defines the values shared amongst the CLI modules."""
 
 import pathlib
+import re
 from datetime import (
     UTC,
     datetime,
@@ -16,6 +17,7 @@ import typer
 
 from bna.lib import (
     constant,
+    utils,
 )
 
 # Default constants shared with the library.
@@ -35,6 +37,90 @@ DEFAULT_DOCKER_IMAGE = "azavea/pfb-network-connectivity:0.19.0"
 DEFAULT_EXPORT_DIR = pathlib.Path("./results").resolve()
 DEFAULT_LODES_YEAR = 2022
 DEFAULT_WORLDPOP_YEAR: int = datetime.now(tz=UTC).year
+
+
+def normalize_fips_code(value: str) -> str:
+    """Left-pad a FIPS code with zeros to 7 digits.
+
+    Non-US cities use ``0000000``, so a code given as ``0`` must reach the
+    library in that same form.
+
+    Parameters
+    ----------
+    value
+        FIPS code given on the command line.
+
+    Returns
+    -------
+    str
+        The FIPS code, left-padded with zeros to 7 digits.
+
+    Raises
+    ------
+    typer.BadParameter
+        If the code is empty, contains a character other than ``0-9``, or is
+        longer than 7 digits.
+
+    Examples
+    --------
+    >>> normalize_fips_code("0")
+    '0000000'
+    >>> normalize_fips_code("123456")
+    '0123456'
+    >>> normalize_fips_code("3570670")
+    '3570670'
+    """
+    if not re.fullmatch(r"[0-9]{1,7}", value):
+        raise typer.BadParameter(f"FIPS code must be at most 7 digits, got {value!r}")
+    return value.zfill(7)
+
+
+def resolve_fips_code(country: str, region: str | None, fips_code: str) -> str:
+    """Return the FIPS code a city is analyzed with.
+
+    Every entry point applies these rules, so that a city reaches the library
+    with the same code whichever command, or ``bna-batch``, ran it: a non-US
+    city always uses ``DEFAULT_CITY_FIPS_CODE``, and a US city its own code,
+    left-padded with zeros to 7 digits.
+
+    Parameters
+    ----------
+    country
+        Country of the city; any alias of the USA counts as the USA.
+    region
+        Region (state) of the city.
+    fips_code
+        FIPS code given for the city.
+
+    Returns
+    -------
+    str
+        ``DEFAULT_CITY_FIPS_CODE`` for a non-US city, whatever was given;
+        otherwise the FIPS code, left-padded with zeros to 7 digits.
+
+    Raises
+    ------
+    ValueError
+        If the city is in the USA and has no region or no FIPS code of its own.
+    typer.BadParameter
+        If a US city's code is not 1 to 7 ASCII digits.
+
+    Examples
+    --------
+    >>> resolve_fips_code("australia", "australia", "1")
+    '0000000'
+    >>> resolve_fips_code("usa", "arizona", "423620")
+    '0423620'
+    >>> resolve_fips_code("united states", "new mexico", "3570670")
+    '3570670'
+    """
+    if not utils.is_usa(country):
+        return DEFAULT_CITY_FIPS_CODE
+    fips_code = normalize_fips_code(fips_code)
+    if not region or fips_code == DEFAULT_CITY_FIPS_CODE:
+        raise ValueError("`state` and `fips_code` are required for US cities")
+    return fips_code
+
 
 # Default Typer Arguments/Options.
 BlockPopulation = Annotated[
@@ -102,7 +188,10 @@ export_dir_kwargs: ExportDirKwargs = {
 }
 ExportDirArg = Annotated[pathlib.Path, typer.Argument(**export_dir_kwargs)]
 ExportDirOpt = Annotated[pathlib.Path, typer.Option(**export_dir_kwargs)]
-FIPSCode = Annotated[str, typer.Argument(help="US city FIPS code")]
+FIPSCode = Annotated[
+    str,
+    typer.Argument(help="US city FIPS code", callback=normalize_fips_code),
+]
 LODESYear = Annotated[
     int | None,
     typer.Option(help="year to use to retrieve US job data"),
@@ -125,7 +214,7 @@ Retries = Annotated[
 ]
 SpeedLimit = Annotated[
     int | None,
-    typer.Option(help="override the city default speed limit (in mph)"),
+    typer.Option(min=1, help="override the city default speed limit (in mph)"),
 ]
 State = Annotated[str | None, typer.Argument(help="US state")]
 WithBundle = Annotated[bool, typer.Option(help="bundle all the files in a zip archive")]

@@ -8,6 +8,7 @@ from importlib import resources
 import rich
 import typer
 from loguru import logger
+from rich.markup import escape
 
 from bna.cli import (
     common,
@@ -27,7 +28,23 @@ from bna.lib.core import (
 from bna.lib.database import dbcore
 
 app = typer.Typer()
-verbose = False
+verbose: bool = False
+
+
+def remove_containers() -> None:
+    """
+    Remove the Docker Compose containers and the volume of the database.
+
+    Raises
+    ------
+    subprocess.CalledProcessError
+        If a ``docker`` command fails.
+    """
+    for command in (
+        ["docker", "compose", "rm", "-sfv"],
+        ["docker", "volume", "rm", "-f", "brokenspoke-analyzer_postgres"],
+    ):
+        subprocess.run(command, check=True, capture_output=True)
 
 
 @app.command()
@@ -90,17 +107,14 @@ def compose(
                 worldpop_year=worldpop_year,
             ),
         )
-    finally:
-        subprocess.run(
-            ["docker", "compose", "rm", "-sfv"],
-            check=True,
-            capture_output=True,
-        )
-        subprocess.run(
-            ["docker", "volume", "rm", "-f", "brokenspoke-analyzer_postgres"],
-            check=True,
-            capture_output=True,
-        )
+    except BaseException:
+        # A failed cleanup must not replace the error that stopped the analysis.
+        try:
+            remove_containers()
+        except (OSError, subprocess.CalledProcessError) as e:
+            logger.warning(f"Docker cleanup failed: {escape(str(e))}")
+        raise
+    remove_containers()
     return export_dir_
 
 
@@ -145,17 +159,9 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
     if with_export == exporter.Exporter.s3 and not s3_bucket:
         raise ValueError("the bucket name must be specified when exporting to S3")
 
-    # Ensure US/USA cities have the right parameters.
+    # Handles us/usa as the same country.
     country = utils.normalize_country_name(country)
-    if utils.is_usa(country):
-        if not (region and fips_code != common.DEFAULT_CITY_FIPS_CODE):
-            raise ValueError("`state` and `fips_code` are required for US cities")
-    else:
-        # Ensure FIPS code has the default value for non-US cities.
-        fips_code = common.DEFAULT_CITY_FIPS_CODE
-        # Non-US cities have no city or state speed limit data to fall back on.
-        if city_speed_limit is None:
-            city_speed_limit = common.DEFAULT_CITY_SPEED_LIMIT
+    fips_code = common.resolve_fips_code(country, region, fips_code)
 
     # Prepare the database connection.
     engine = dbcore.create_psycopg_engine(database_url)
@@ -200,9 +206,7 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
             fips_code=fips_code,
             lodes_year=lodes_year,
             region=region or country,
-            city_speed_limit_override=(
-                str(city_speed_limit) if city_speed_limit is not None else None
-            ),
+            city_speed_limit_override=city_speed_limit,
         )
 
     # Compute.
@@ -212,10 +216,7 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
     sql_script_dir = res.resolve(strict=True)  # noqa: ASYNC240
     boundary_file = input_dir / f"{slug}.shp"
     output_srid = utils.get_srid(boundary_file.resolve(strict=True))
-    state_default_speed, city_default_speed = ingestor.retrieve_default_speed_limits(
-        engine,
-    )
-    logger.debug(f"{state_default_speed=}")
+    city_default_speed = ingestor.retrieve_default_speed_limit(engine)
     logger.debug(f"{city_default_speed=}")
     country = utils.normalize_country_name(country)
 
@@ -233,7 +234,6 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
             max_trip_distance=max_trip_distance,
             output_srid=output_srid,
             sql_script_dir=sql_script_dir,
-            state_default_speed=state_default_speed,
         )
 
     # Export.

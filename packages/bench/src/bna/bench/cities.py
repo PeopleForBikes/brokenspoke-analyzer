@@ -98,7 +98,7 @@ def make_city(
 
     Examples:
         >>> make_city("spain", "valencia")
-        City(country='spain', city='valencia', region='spain', fips_code='0')
+        City(country='spain', city='valencia', region='spain', fips_code='0000000')
         >>> make_city("usa", "santa rosa", "new mexico", "3570670").slug
         'santa-rosa-new-mexico-united-states'
     """
