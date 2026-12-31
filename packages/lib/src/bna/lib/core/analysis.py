@@ -78,7 +78,7 @@ def prepare_city_file(
 def has_jobs_data(abbr_or_fips: str) -> bool:
     """Return whether LODES jobs data is available for a US state or territory.
 
-    LODES data is not available US territories.
+    LODES data is not available for US territories.
 
     Args:
         abbr_or_fips: Either the two-letter abbreviation, case-insensitive
