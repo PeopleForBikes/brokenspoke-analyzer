@@ -14,10 +14,9 @@ from bna.lib.core import (
 
 def resolve_state_abbr(abbr: str) -> str:
     """Resolve US state abbreviation and validate."""
-    state_abbrs = {s.abbr for s in us.states.STATES}
+    state_abbrs = {s.abbr for s in us.STATES}
     state_abbrs.add("DC")
-    territory_abbrs = {t.abbr for t in us.states.TERRITORIES}
-    if abbr.upper() in territory_abbrs:
+    if abbr.upper() in {t.abbr for t in us.TERRITORIES}:
         raise typer.BadParameter(f"There is no LODES data for '{abbr}'")
     if abbr.upper() not in state_abbrs:
         raise typer.BadParameter(f"'{abbr}'")
