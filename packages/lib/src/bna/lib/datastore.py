@@ -533,7 +533,8 @@ class BNADataStore:
         """Download employment data from the US census website."""
         state_abbrev = state_abbrev.lower()
 
-        # The US Census Bureau never collected employment data for US territories
+        # Check if jobs data is available becuase the US Census Bureau
+        # never collected employment data for US territories.
         if not analysis.has_jobs_data(state_abbrev):
             logger.warning(f"There is no LODES data for '{state_abbrev}'")
             return
