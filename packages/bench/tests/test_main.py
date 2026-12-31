@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import logging
 import os
 import pathlib
 import shutil
@@ -14,6 +15,7 @@ from typing import TYPE_CHECKING
 
 import click
 import pytest
+import typer
 from typer.testing import CliRunner
 
 from bna.bench import (
@@ -26,6 +28,7 @@ from bna.bench import (
     timing,
     trees,
 )
+from bna.cli import common
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -35,6 +38,20 @@ if TYPE_CHECKING:
     from typer.testing import Result
 
 runner = CliRunner()
+
+
+@pytest.fixture(autouse=True)
+def isolated_environment(
+    tmp_path: pathlib.Path, mocker: MockerFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Keep the ``.env`` of this repository out of the tests.
+
+    Every subcommand loads the one of the working directory's repository into
+    the environment: work outside any repository, and restore the environment.
+    """
+    mocker.patch.dict(os.environ)
+    monkeypatch.chdir(tmp_path)
 
 
 def test_version_prints_the_distribution_version() -> None:
@@ -194,15 +211,17 @@ def test_compare_unreadable_folder_exits_2(
     assert f"cannot compare the folders: {a}: Permission denied" in result.output
 
 
+@pytest.mark.parametrize("flags", [[], ["-vv"]])
 def test_unexpected_exception_exits_2(
     tmp_path: pathlib.Path,
     mocker: MockerFixture,
     capsys: pytest.CaptureFixture[str],
+    flags: list[str],
 ) -> None:
     """Ensure a crash shows its traceback and exits with 2, not 1 ("differs")."""
     a = export(tmp_path / "a")
     mocker.patch.object(compare, "compare_folders", side_effect=RuntimeError("boom"))
-    mocker.patch.object(sys, "argv", ["bna-bench", "compare", str(a), str(a)])
+    mocker.patch.object(sys, "argv", ["bna-bench", *flags, "compare", str(a), str(a)])
     # Typer installs its own hook; restore the original after the test.
     mocker.patch.object(sys, "excepthook", sys.excepthook)
     mocker.patch.object(main, "load_env_file")
@@ -212,6 +231,41 @@ def test_unexpected_exception_exits_2(
     # Typer colours the traceback when GITHUB_ACTIONS, FORCE_COLOR or PY_COLORS
     # is set (as on CI), which splits the message with ANSI codes.
     assert "RuntimeError: boom" in click.unstyle(capsys.readouterr().err)
+
+
+@pytest.mark.parametrize("flags", [[], ["-vv"]])
+def test_env_file_crash_exits_2(
+    tmp_path: pathlib.Path,
+    mocker: MockerFixture,
+    capsys: pytest.CaptureFixture[str],
+    flags: list[str],
+) -> None:
+    """Ensure a crash while loading ``.env`` is reported like any other."""
+    a = export(tmp_path / "a")
+    mocker.patch.object(sys, "argv", ["bna-bench", *flags, "compare", str(a), str(a)])
+    mocker.patch.object(sys, "excepthook", sys.excepthook)
+    mocker.patch.object(main, "load_env_file", side_effect=RuntimeError("boom"))
+    with pytest.raises(SystemExit) as raised:
+        main.main()
+    assert raised.value.code == 2
+    err = click.unstyle(capsys.readouterr().err)
+    assert "Traceback" in err
+    assert "RuntimeError: boom" in err
+
+
+def test_verbose_sets_the_level_of_the_logger(tmp_path: pathlib.Path) -> None:
+    """Ensure ``-v`` is an option of the app and shows the INFO records."""
+    a = export(tmp_path / "a")
+    result = runner.invoke(main.app, ["-v", "compare", str(a), str(a)])
+    assert result.exit_code == 0, result.output
+    assert common.log_level == logging.INFO
+
+
+def test_app_exposes_the_verbose_option() -> None:
+    """Ensure the app exposes ``-v`` and ``--verbose``."""
+    command = typer.main.get_command(main.app)
+    names = {opt for param in command.params for opt in param.opts}
+    assert {"-v", "--verbose"} <= names
 
 
 def test_main_keeps_the_exit_code(
@@ -320,6 +374,28 @@ def test_load_env_file_outside_a_repository(
     mocker.patch.object(trees, "repo_root", side_effect=trees.TreeError("no repo"))
     assert main.load_env_file() is None
     assert "DATABASE_URL" not in os.environ
+
+
+@pytest.mark.parametrize("option", ["--help", "--version"])
+def test_help_and_version_do_not_load_the_env_file(
+    mocker: MockerFixture, option: str
+) -> None:
+    """Ensure the ``.env`` file is only loaded for a subcommand."""
+    load = mocker.patch.object(main, "load_env_file")
+    result = runner.invoke(main.app, [option])
+    assert result.exit_code == 0, result.output
+    load.assert_not_called()
+
+
+def test_subcommand_loads_the_env_file(
+    tmp_path: pathlib.Path, mocker: MockerFixture
+) -> None:
+    """Ensure a subcommand loads the ``.env`` file, once."""
+    a = export(tmp_path / "a")
+    load = mocker.patch.object(main, "load_env_file")
+    result = runner.invoke(main.app, ["compare", str(a), str(a)])
+    assert result.exit_code == 0, result.output
+    load.assert_called_once_with()
 
 
 @pytest.mark.parametrize(

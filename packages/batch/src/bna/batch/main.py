@@ -40,6 +40,15 @@ bna-batch [OPTIONS] [BATCH_FILE]
 
     Defaults to `measure`.
 
+- `-v`, `--verbose`
+
+  - Show more log records: `-v` for INFO, `-vv` for DEBUG and `-vvv` for TRACE.
+
+    `-v` also shows the output of `docker compose up`, and `-vv` the stack trace
+    of an unexpected error, which is one line otherwise.
+
+    Defaults to warnings and errors only.
+
 - `--version`
 
   - Show the application's version and exit.
@@ -55,6 +64,7 @@ country,region,city,fips_code
 """
 
 import csv
+import functools
 import os
 import pathlib
 from typing import Annotated
@@ -63,7 +73,6 @@ import typer
 
 from bna.cli import (
     common,
-    root,
     run_with,
 )
 from bna.lib import (
@@ -98,11 +107,9 @@ def main(
             is_eager=True,
         ),
     ] = None,
+    verbose: common.Verbose = 0,  # noqa: ARG001
 ) -> None:
     """Process a batch of cities."""
-    # Disable logging.
-    root._verbose_callback(0)
-
     # Enable experimental features.
     os.environ["BNA_EXPERIMENTAL"] = "1"
 
@@ -141,8 +148,17 @@ def main(
 
 
 def app() -> None:
-    """Run the batch command line."""
-    typer.run(main)
+    """
+    Run ``bna-batch``, showing an error's stack trace only when debugging.
+
+    See ``common.run_app``.
+
+    Raises
+    ------
+    SystemExit
+        When the command ends, with its exit code, or with 1 after an error.
+    """
+    common.run_app(functools.partial(typer.run, main))
 
 
 if __name__ == "__main__":

@@ -34,7 +34,7 @@ app = typer.Typer(no_args_is_help=True)
 
 @app.callback()
 def callback(
-    version: Annotated[
+    version: Annotated[  # noqa: ARG001
         bool | None,
         typer.Option(
             "--version",
@@ -43,8 +43,11 @@ def callback(
             is_eager=True,
         ),
     ] = None,
+    verbose: common.Verbose = 0,  # noqa: ARG001
 ) -> None:
     """Compare a branch of the BNA analyzer against a baseline."""
+    # Typer parses the subcommand after this, so the file can set `DATABASE_URL`.
+    load_env_file()
 
 
 Tolerance = Annotated[
@@ -136,12 +139,12 @@ def main() -> None:
     """
     Run ``bna-bench``.
 
-    The repository's ``.env`` file is loaded first (see ``load_env_file``). An
-    unexpected exception still prints its traceback, but exits with 2 (error)
+    The app's callback loads the repository's ``.env`` file (see
+    ``load_env_file``) before a subcommand runs. An unexpected exception still
+    prints its traceback, whatever the verbosity, but exits with 2 (error)
     rather than Python's 1, which ``bna-bench`` uses for "differs".
     """
     try:
-        load_env_file()
         app()
     except Exception as e:  # noqa: BLE001
         sys.excepthook(type(e), e, e.__traceback__)

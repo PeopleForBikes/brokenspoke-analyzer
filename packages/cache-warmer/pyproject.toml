@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.scripts]
-bna-cache-warmer = "bna.cache_warmer.main:app"
+bna-cache-warmer = "bna.cache_warmer.main:main"
 
 [tool.uv.sources]
 bna-cli = { workspace = true }
