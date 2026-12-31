@@ -85,8 +85,8 @@ def has_jobs_data(abbr_or_fips: str) -> bool:
         (e.g. "AL" or "al"), or a two-digit FIPS code as a string (e.g. "01").
 
     Returns:
-        False if the input is a US territory or ``NON_US_STATE_ABBREV``, True otherwise.
-        The input is not otherwise validated.
+        False if the input is a US territory or ``NON_US_STATE_ABBREV`` or
+        ``NON_US_STATE_FIPS``, True otherwise. The input is not otherwise validated.
 
     Examples:
         >>> has_jobs_data('ZZ')
