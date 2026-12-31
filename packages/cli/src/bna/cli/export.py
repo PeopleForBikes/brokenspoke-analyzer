@@ -1,18 +1,16 @@
 """Define the export sub-command."""
 
-import asyncio
 import pathlib
 from typing import Annotated
+lazy import asyncio
 
 import rich
 import typer
-from click.core import ParameterSource
-from loguru import logger
+lazy from click.core import ParameterSource
+lazy from loguru import logger
 
 from bna.cli import common
-from bna.lib.core import (
-    exporter,
-)
+from bna.lib.core import exporter
 
 app = typer.Typer()
 console = rich.get_console()

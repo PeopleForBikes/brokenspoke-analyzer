@@ -1,7 +1,7 @@
 """Define the run command."""
 
-import asyncio
 from typing import Annotated
+lazy import asyncio
 lazy import pathlib
 
 import typer
@@ -10,9 +10,7 @@ from bna.cli import (
     common,
     run_with,
 )
-from bna.lib.core import (
-    exporter,
-)
+from bna.lib.core import exporter
 
 # Create the CLI app.
 app = typer.Typer()

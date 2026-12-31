@@ -1,14 +1,14 @@
 """Define the run-with sub-command."""
 
-import asyncio
 import pathlib
-import subprocess
-from importlib import resources
+lazy import asyncio
+lazy import subprocess
+lazy from importlib import resources
 
-import rich
 import typer
-from loguru import logger
-from rich.markup import escape
+lazy import rich
+lazy from loguru import logger
+lazy from rich.markup import escape
 
 from bna.cli import (
     common,
@@ -16,16 +16,16 @@ from bna.cli import (
     export,
     prepare,
 )
-from bna.lib import (
-    utils,
-)
 from bna.lib.core import (
+    exporter,
+)
+lazy from bna.lib import utils
+lazy from bna.lib.core import (
     analysis,
     compute,
-    exporter,
     ingestor,
 )
-from bna.lib.database import dbcore
+lazy from bna.lib.database import dbcore
 
 app = typer.Typer()
 verbose: bool = False

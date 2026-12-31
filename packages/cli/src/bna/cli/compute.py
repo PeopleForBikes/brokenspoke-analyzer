@@ -1,26 +1,22 @@
 """Define the compute command."""
 
-import pathlib
-from importlib import (
-    resources,
-)
+lazy import pathlib
+lazy from importlib import resources
 
 import rich
 import typer
-from loguru import logger
+lazy from loguru import logger
 
 from bna.cli import (
     common,
 )
-from bna.lib import (
-    utils,
-)
-from bna.lib.core import (
+lazy from bna.lib import utils
+lazy from bna.lib.core import (
     analysis,
     compute,
     ingestor,
 )
-from bna.lib.database import dbcore
+lazy from bna.lib.database import dbcore
 
 app = typer.Typer()
 console = rich.get_console()
