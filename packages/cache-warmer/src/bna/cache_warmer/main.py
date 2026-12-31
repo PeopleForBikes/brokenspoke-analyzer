@@ -89,10 +89,10 @@ async def _run_downloads(
 
         # Download US Census data for States and DC only.
         for i, (fips, abbr) in enumerate(
-            us.states.mapping("fips", "abbr", states=us.states.STATES).items()
+            us.states.mapping("fips", "abbr", states=us.STATES).items()
         ):
             with console.status(
-                f"[{i + 1}/{len(us.states.STATES)}] Processing {abbr} ({fips})",
+                f"[{i + 1}/{len(us.STATES)}] Processing {abbr} ({fips})",
             ):
                 console.log(f"Downloading US Census data for {abbr} ({fips})")
                 await bna_store.download_2020_census_blocks(
