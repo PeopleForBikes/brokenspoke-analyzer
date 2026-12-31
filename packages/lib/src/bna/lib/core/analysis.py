@@ -112,7 +112,7 @@ def has_jobs_data(abbr_or_fips: str) -> bool:
         "vi",  # U.S. Virgin Islands
         "78",
         "zz",  # NON_US_STATE_ABBREV
-        "00",
+        "00",  # NON_US_STATE_FIPS
     }
 
 
