@@ -235,7 +235,7 @@ values in the options.
     Defaults to autodetecting latest available year.
 
     _Note: LODES data is not available for US territories (American Samoa, Guam,
-    Northern Marina Islands, Puerto Rico, and the US Virgin Islands)._
+    Northern Mariana Islands, Puerto Rico, and the US Virgin Islands)._
 
 - `--mirror` _mirror_
   - Use a mirror to fetch the US census files.
@@ -318,7 +318,7 @@ bna import all "united states" "santa rosa" "new mexico" 3570670 --data-dir data
     Defaults to the latest year found in the data directory.
 
     _Note: LODES data is not available for US territories (American Samoa, Guam,
-    Northern Marina Islands, Puerto Rico, and the US Virgin Islands)._
+    Northern Mariana Islands, Puerto Rico, and the US Virgin Islands)._
 
 ### import neighborhood
 
@@ -359,7 +359,7 @@ bna import jobs [OPTIONS] STATE_ABBREVIATION
     Defaults to the latest year found in the data directory.
 
     _Note: LODES data is not available for US territories (American Samoa, Guam,
-    Northern Marina Islands, Puerto Rico, and the US Virgin Islands)._
+    Northern Mariana Islands, Puerto Rico, and the US Virgin Islands)._
 
 ### import osm
 
@@ -691,7 +691,7 @@ bna run "united states" "santa rosa" "new mexico" 3570670
     Defaults to autodetecting latest available year.
 
     _Note: LODES data is not available for US territories (American Samoa, Guam,
-    Northern Marina Islands, Puerto Rico, and the US Virgin Islands)._
+    Northern Mariana Islands, Puerto Rico, and the US Virgin Islands)._
 
 - `--max-trip-distance` _max-trip-distance_
   - Distance maximal of a trip.
@@ -814,7 +814,7 @@ environment.
     Defaults to autodetecting latest available year.
 
     _Note: LODES data is not available for US territories (American Samoa, Guam,
-    Northern Marina Islands, Puerto Rico, and the US Virgin Islands)._
+    Northern Mariana Islands, Puerto Rico, and the US Virgin Islands)._
 
 - `--max-trip-distance` _max-trip-distance_
   - Distance maximal of a trip.
