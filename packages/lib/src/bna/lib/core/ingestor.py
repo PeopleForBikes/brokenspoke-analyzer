@@ -291,7 +291,7 @@ def latest_prepared_lodes_year(input_dir: pathlib.Path, state_abbrev: str) -> in
     return max(years)
 
 
-async def import_jobs(
+def import_jobs(
     engine: Engine,
     state_abbrev: str,
     lodes_year: int | None,
@@ -585,7 +585,7 @@ def import_osm_data(
     )
 
 
-async def import_all(
+def import_all(
     engine: Engine,
     country: str,
     output_srid: int,
@@ -611,7 +611,7 @@ async def import_all(
     state_abbrev, state_fips, run_import_jobs = analysis.derive_state_info(state)
     logger.debug(f"{run_import_jobs=}")
     if run_import_jobs:
-        await import_jobs(engine, state_abbrev, lodes_year, input_dir)
+        import_jobs(engine, state_abbrev, lodes_year, input_dir)
     import_osm_data(
         engine,
         osm_file,
@@ -667,7 +667,7 @@ def neighborhood_wrapper(
     )
 
 
-async def jobs_wrapper(
+def jobs_wrapper(
     *,
     data_dir: pathlib.Path,
     database_url: str,
@@ -690,7 +690,7 @@ async def jobs_wrapper(
     engine = dbcore.create_psycopg_engine(database_url)
 
     # Import the jobs.
-    await import_jobs(engine, state_abbreviation, lodes_year, data_dir)
+    import_jobs(engine, state_abbreviation, lodes_year, data_dir)
 
 
 def osm_wrapper(
@@ -742,7 +742,7 @@ def osm_wrapper(
     )
 
 
-async def all_wrapper(
+def all_wrapper(
     *,
     city: str,
     country: str,
@@ -771,7 +771,7 @@ async def all_wrapper(
     # Import job data.
     state_abbreviation, _, import_jobs = analysis.derive_state_info(region)
     if import_jobs:
-        await jobs_wrapper(
+        jobs_wrapper(
             data_dir=data_dir,
             database_url=database_url,
             lodes_year=lodes_year,
