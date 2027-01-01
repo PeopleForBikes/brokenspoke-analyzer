@@ -24,7 +24,6 @@ def prepare_lodes_files(input_dir: pathlib.Path, *names: str) -> None:
         (input_dir / name).touch()
 
 
-@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("lodes_year", "expected"),
     [
@@ -32,7 +31,7 @@ def prepare_lodes_files(input_dir: pathlib.Path, *names: str) -> None:
         pytest.param(2021, 2021, id="explicit year"),
     ],
 )
-async def test_import_jobs_reads_the_year_from_the_prepared_files(
+def test_import_jobs_reads_the_year_from_the_prepared_files(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: pathlib.Path,
     lodes_year: int | None,
@@ -62,7 +61,7 @@ async def test_import_jobs_reads_the_year_from_the_prepared_files(
         "load_jobs",
         lambda _engine, _part, csvfile: loaded.append(csvfile.name),
     )
-    await ingestor.import_jobs(None, "NM", lodes_year, tmp_path)  # ty: ignore[invalid-argument-type]
+    ingestor.import_jobs(None, "NM", lodes_year, tmp_path)  # ty: ignore[invalid-argument-type]
     assert loaded == [
         f"nm_od_main_JT00_{expected}.csv",
         f"nm_od_aux_JT00_{expected}.csv",
