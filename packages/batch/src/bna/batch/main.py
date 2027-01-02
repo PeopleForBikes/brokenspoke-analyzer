@@ -121,7 +121,7 @@ def main(
         for row in reader:
             city = row["city"]
             country = utils.normalize_country_name(row["country"])
-            region = common.validate_region(country, row["region"])
+            region = common.validate_region(country, row.get("region"))
             # Check the FIPS code after the region was validated.
             fips_code = common.resolve_fips_code(
                 country=country,
