@@ -115,7 +115,7 @@ def main(
 
     # Read the CSV file.
     with batch_file.open() as f:
-        reader = csv.DictReader(f)
+        reader = csv.DictReader(f, restval="")
 
         # Process each entry.
         for row in reader:
@@ -123,18 +123,12 @@ def main(
             country = utils.normalize_country_name(row["country"])
             region = common.validate_region(country, row.get("region"))
             # Check the FIPS code after the region was validated.
-            unresolved_fips = row.get("fips_code")
-            if not utils.is_usa(country) and unresolved_fips is None:
-                fips_code = common.DEFAULT_CITY_FIPS_CODE
-            else:
-                fips_code = common.resolve_fips_code(
-                    country=country,
-                    region=region,
-                    fips_code=unresolved_fips,
-                )
-
-            if not region:
-                region = country
+            unresolved_fips = row.get("fips_code", common.DEFAULT_CITY_FIPS_CODE)
+            fips_code = common.resolve_fips_code(
+                country=country,
+                region=region,
+                fips_code=unresolved_fips,
+            )
 
             # Run the analysis.
             run_with.compose(
@@ -143,7 +137,7 @@ def main(
                 export_dir=export_dir,
                 fips_code=fips_code,
                 lodes_year=lodes_year,
-                region=region,
+                region=region or country,
                 with_parts=with_parts,
                 worldpop_year=worldpop_year,
             )
