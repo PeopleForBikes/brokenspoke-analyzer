@@ -54,10 +54,10 @@ USING ST_Transform(geom, :nb_output_srid);
 -- add columns
 ALTER TABLE neighborhood_ways ADD COLUMN functional_class TEXT;
 ALTER TABLE neighborhood_ways ADD COLUMN path_id INTEGER;
-ALTER TABLE neighborhood_ways ADD COLUMN speed_limit INT;
+ALTER TABLE neighborhood_ways ADD COLUMN speed_limit FLOAT;
 ALTER TABLE neighborhood_ways ADD COLUMN one_way_car VARCHAR(2);
 ALTER TABLE neighborhood_ways ADD COLUMN one_way VARCHAR(2);
-ALTER TABLE neighborhood_ways ADD COLUMN width_ft INT;
+ALTER TABLE neighborhood_ways ADD COLUMN width_ft FLOAT;
 ALTER TABLE neighborhood_ways ADD COLUMN ft_bike_infra TEXT;
 ALTER TABLE neighborhood_ways ADD COLUMN ft_bike_infra_width FLOAT;
 ALTER TABLE neighborhood_ways ADD COLUMN tf_bike_infra TEXT;
@@ -69,11 +69,11 @@ ALTER TABLE neighborhood_ways ADD COLUMN tf_cross_lanes INT;
 ALTER TABLE neighborhood_ways ADD COLUMN twltl_cross_lanes INT;
 ALTER TABLE neighborhood_ways ADD COLUMN ft_park INT;
 ALTER TABLE neighborhood_ways ADD COLUMN tf_park INT;
-ALTER TABLE neighborhood_ways ADD COLUMN ft_seg_stress INT;
-ALTER TABLE neighborhood_ways ADD COLUMN ft_int_stress INT;
-ALTER TABLE neighborhood_ways ADD COLUMN tf_seg_stress INT;
-ALTER TABLE neighborhood_ways ADD COLUMN tf_int_stress INT;
-ALTER TABLE neighborhood_ways ADD COLUMN xwalk INT;
+ALTER TABLE neighborhood_ways ADD COLUMN ft_seg_stress FLOAT;
+ALTER TABLE neighborhood_ways ADD COLUMN ft_int_stress FLOAT;
+ALTER TABLE neighborhood_ways ADD COLUMN tf_seg_stress FLOAT;
+ALTER TABLE neighborhood_ways ADD COLUMN tf_int_stress FLOAT;
+ALTER TABLE neighborhood_ways ADD COLUMN xwalk FLOAT;
 
 -- indexes
 CREATE INDEX idx_neighborhood_ways_osm ON neighborhood_ways (osm_id);
