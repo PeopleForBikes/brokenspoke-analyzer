@@ -123,11 +123,16 @@ def main(
             country = utils.normalize_country_name(row["country"])
             region = common.validate_region(country, row.get("region"))
             # Check the FIPS code after the region was validated.
-            fips_code = common.resolve_fips_code(
-                country=country,
-                region=region,
-                fips_code=row["fips_code"],
-            )
+            unresolved_fips = row.get("fips_code")
+            if not utils.is_usa(country) and unresolved_fips is None:
+                fips_code = common.DEFAULT_CITY_FIPS_CODE
+            else:
+                fips_code = common.resolve_fips_code(
+                    country=country,
+                    region=region,
+                    fips_code=unresolved_fips,
+                )
+
             if not region:
                 region = country
 
