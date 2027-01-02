@@ -78,6 +78,8 @@ def compose(
             ["docker", "compose", "up", "-d", "--wait"],
             check=True,
             capture_output=not verbose,
+            text=True,
+            errors="replace",
         )
         configure.docker(database_url)
         export_dir_: pathlib.Path | None = asyncio.run(
@@ -106,14 +108,23 @@ def compose(
                 worldpop_year=worldpop_year,
             ),
         )
-    except BaseException:
-        # A failed cleanup must not replace the error that stopped the analysis.
+    except subprocess.CalledProcessError as e:
+        if e.stderr:
+            logger.error(escape(e.stderr))
+        raise
+    finally:
         try:
             remove_containers()
         except (OSError, subprocess.CalledProcessError) as e:
-            logger.warning(f"Docker cleanup failed: {escape(str(e))}")
-        raise
-    remove_containers()
+            if ctx := e.__context__:
+                # A failed cleanup must not replace the error that stopped the analysis.
+                logger.warning(
+                    f"Docker cleanup also failed: {escape(str(e))}\n"
+                    f"This happened while handling the {escape(type(ctx).__name__)}."
+                )
+                raise ctx from None
+            raise
+
     return export_dir_
 
 
@@ -195,7 +206,7 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
     with common.console.status("Importing..."):
         _, _, slug = analysis.osmnx_query(country, city, region)
         input_dir = data_dir / slug
-        await ingestor.all_wrapper(
+        ingestor.all_wrapper(
             city=city,
             country=country,
             data_dir=input_dir,

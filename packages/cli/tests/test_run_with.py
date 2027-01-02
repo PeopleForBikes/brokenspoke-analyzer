@@ -46,7 +46,7 @@ def run_until_import(
     async def fake_prepare(**prepare_kwargs: Any) -> None:
         codes.append(prepare_kwargs["fips_code"])
 
-    async def stop_after_import(**import_kwargs: Any) -> None:
+    def stop_after_import(**import_kwargs: Any) -> None:
         codes.append(import_kwargs["fips_code"])
         raise ImportStoppedError
 
@@ -175,7 +175,7 @@ def test_compose_reports_the_error_that_stopped_the_analysis(
     assert exit_info.value.code == 1
     error = capsys.readouterr().err
     assert "CalledProcessError: Command ['docker', 'compose', 'up'" in error
-    assert ("Docker cleanup failed" in error) is cleanup_fails
+    assert ("Docker cleanup also failed" in error) is cleanup_fails
     assert "Traceback" not in error
 
 

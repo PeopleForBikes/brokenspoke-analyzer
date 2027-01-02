@@ -34,7 +34,7 @@ def all_wrapper_calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     """Record the calls to ``ingestor.all_wrapper`` instead of importing."""
     calls: list[dict[str, Any]] = []
 
-    async def fake_all_wrapper(**kwargs: Any) -> None:
+    def fake_all_wrapper(**kwargs: Any) -> None:
         calls.append(kwargs)
 
     monkeypatch.setattr(ingestor, "all_wrapper", fake_all_wrapper)
@@ -68,7 +68,7 @@ def run_override(
     async def fake_prepare(**_: Any) -> None:
         pass
 
-    async def stop_after_import(**import_kwargs: Any) -> None:
+    def stop_after_import(**import_kwargs: Any) -> None:
         calls.append(import_kwargs)
         raise ImportStoppedError
 

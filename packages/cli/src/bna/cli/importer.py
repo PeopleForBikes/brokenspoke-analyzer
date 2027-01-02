@@ -1,14 +1,11 @@
 """Define the import sub-command."""
 
-import asyncio
 from typing import Annotated
 
 import typer
 
 from bna.cli import common
-from bna.lib.core import (
-    ingestor,
-)
+from bna.lib.core import ingestor
 
 StateAbbreviation = Annotated[str, typer.Argument(help="two-letter US state name")]
 
@@ -33,17 +30,15 @@ def all_(
     if not region:
         region = country
 
-    asyncio.run(
-        ingestor.all_wrapper(
-            city=city,
-            country=country,
-            data_dir=data_dir,
-            database_url=database_url,
-            fips_code=fips_code,
-            lodes_year=lodes_year,
-            region=region,
-            city_speed_limit_override=city_speed_limit,
-        ),
+    ingestor.all_wrapper(
+        city=city,
+        country=country,
+        data_dir=data_dir,
+        database_url=database_url,
+        fips_code=fips_code,
+        lodes_year=lodes_year,
+        region=region,
+        city_speed_limit_override=city_speed_limit,
     )
 
 
@@ -80,13 +75,11 @@ def jobs(
     lodes_year: common.LODESYear = None,
 ) -> None:
     """Import US census job data."""
-    asyncio.run(
-        ingestor.jobs_wrapper(
-            data_dir=data_dir,
-            database_url=database_url,
-            lodes_year=lodes_year,
-            state_abbreviation=state_abbreviation,
-        ),
+    ingestor.jobs_wrapper(
+        data_dir=data_dir,
+        database_url=database_url,
+        lodes_year=lodes_year,
+        state_abbreviation=state_abbreviation,
     )
 
 
