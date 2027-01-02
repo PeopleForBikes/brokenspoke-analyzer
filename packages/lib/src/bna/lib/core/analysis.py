@@ -1,5 +1,6 @@
 """Define functions used to perform an analysis."""
 
+import csv
 import os
 import random
 import string
@@ -246,6 +247,49 @@ def change_speed_limit(
     speedlimit_csv.write_text(
         f"city,state,fips_code_city,speed\n{city},{state_abbrev.lower()},{0:07},{speed}\n",
     )
+
+
+def set_city_speed_limit(
+    output: pathlib.Path,
+    city: str,
+    state_abbrev: str,
+    fips_code: str,
+    speed: int,
+) -> None:
+    """Override the speed limit of a US city in the city speed limit file.
+
+    The row of the city is replaced (duplicate rows of the same city are dropped),
+    or added when the city has none. The other rows are kept as they are.
+    """
+    speedlimit_csv = output / "city_fips_speed.csv"
+    fieldnames = ["city", "state", "fips_code_city", "speed"]
+    rows: list[dict[str, str]] = []
+    if speedlimit_csv.exists():
+        with speedlimit_csv.open(newline="") as f:
+            rows = list(csv.DictReader(f))
+    fips = fips_code.strip()
+    override = {
+        "city": city,
+        "state": state_abbrev.lower(),
+        "fips_code_city": fips,
+        "speed": str(speed),
+    }
+    # Replace the city row and drop duplicates, so the import cannot pick a stale speed.
+    kept: list[dict[str, str]] = []
+    replaced = False
+    for row in rows:
+        if row["fips_code_city"].strip() != fips:
+            kept.append(row)
+        elif not replaced:
+            kept.append(override)
+            replaced = True
+    if not replaced:
+        kept.append(override)
+    rows = kept
+    with speedlimit_csv.open("w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def simulate_census_blocks(

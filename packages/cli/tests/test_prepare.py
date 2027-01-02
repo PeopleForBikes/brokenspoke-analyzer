@@ -201,6 +201,123 @@ async def test_prepare_downloads_the_autodetected_lodes_year(
 
 
 @pytest.mark.asyncio
+async def test_prepare_applies_the_city_speed_limit_to_us_cities(
+    tmp_path: pathlib.Path,
+    fakes: dict[str, list[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ensure --city-speed-limit is written to the data directory for US cities."""
+    fake_lodes_autodetection(monkeypatch, 2023)
+    data_dir = tmp_path / "santa-rosa-new-mexico-united-states"
+
+    async def download_city_speed_limits(self: FakeStore, _session: Any) -> None:
+        self.calls.append("city_speed_limits")
+        (self.data_dir / "city_fips_speed.csv").write_text(
+            "city,state,fips_code_city,speed\n"
+            "santa rosa,nm,3570670,25\n"
+            "albuquerque,nm,3502000,30\n"
+        )
+
+    monkeypatch.setattr(
+        FakeStore, "download_city_speed_limits", download_city_speed_limits
+    )
+    data_dir.mkdir()
+    await prepare.prepare_(**prepare_kwargs(tmp_path, city_speed_limit=60))
+
+    assert (data_dir / "city_fips_speed.csv").read_text() == (
+        "city,state,fips_code_city,speed\n"
+        "santa rosa,nm,3570670,60\n"
+        "albuquerque,nm,3502000,30\n"
+    )
+    assert fakes["speed_limit"] == []
+
+
+@pytest.mark.asyncio
+async def test_prepare_adds_the_city_speed_limit_when_the_city_has_no_row(
+    tmp_path: pathlib.Path,
+    fakes: dict[str, list[Any]],  # noqa: ARG001
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ensure a city missing from the downloaded file still gets its speed limit."""
+    fake_lodes_autodetection(monkeypatch, 2023)
+    data_dir = tmp_path / "santa-rosa-new-mexico-united-states"
+
+    async def download_city_speed_limits(self: FakeStore, _session: Any) -> None:
+        self.calls.append("city_speed_limits")
+        (self.data_dir / "city_fips_speed.csv").write_text(
+            "city,state,fips_code_city,speed\nalbuquerque,nm,3502000,30\n"
+        )
+
+    monkeypatch.setattr(
+        FakeStore, "download_city_speed_limits", download_city_speed_limits
+    )
+    data_dir.mkdir()
+    await prepare.prepare_(**prepare_kwargs(tmp_path, city_speed_limit=60))
+
+    assert (data_dir / "city_fips_speed.csv").read_text() == (
+        "city,state,fips_code_city,speed\n"
+        "albuquerque,nm,3502000,30\n"
+        "santa rosa,nm,3570670,60\n"
+    )
+
+
+@pytest.mark.asyncio
+async def test_prepare_replaces_every_row_of_a_duplicated_city(
+    tmp_path: pathlib.Path,
+    fakes: dict[str, list[Any]],  # noqa: ARG001
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ensure no stale duplicate row survives next to the new speed limit."""
+    fake_lodes_autodetection(monkeypatch, 2023)
+    data_dir = tmp_path / "santa-rosa-new-mexico-united-states"
+
+    async def download_city_speed_limits(self: FakeStore, _session: Any) -> None:
+        self.calls.append("city_speed_limits")
+        (self.data_dir / "city_fips_speed.csv").write_text(
+            "city,state,fips_code_city,speed\n"
+            "santa rosa,nm,3570670,25\n"
+            "albuquerque,nm,3502000,30\n"
+            "santa rosa,nm,3570670,20\n"
+        )
+
+    monkeypatch.setattr(
+        FakeStore, "download_city_speed_limits", download_city_speed_limits
+    )
+    data_dir.mkdir()
+    await prepare.prepare_(**prepare_kwargs(tmp_path, city_speed_limit=60))
+
+    assert (data_dir / "city_fips_speed.csv").read_text() == (
+        "city,state,fips_code_city,speed\n"
+        "santa rosa,nm,3570670,60\n"
+        "albuquerque,nm,3502000,30\n"
+    )
+
+
+@pytest.mark.asyncio
+async def test_prepare_keeps_the_downloaded_speed_limit_of_us_cities_by_default(
+    tmp_path: pathlib.Path,
+    fakes: dict[str, list[Any]],  # noqa: ARG001
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Ensure the downloaded city speed limits are untouched without the option."""
+    fake_lodes_autodetection(monkeypatch, 2023)
+    data_dir = tmp_path / "santa-rosa-new-mexico-united-states"
+    original = "city,state,fips_code_city,speed\nsanta rosa,nm,3570670,25\n"
+
+    async def download_city_speed_limits(self: FakeStore, _session: Any) -> None:
+        self.calls.append("city_speed_limits")
+        (self.data_dir / "city_fips_speed.csv").write_text(original)
+
+    monkeypatch.setattr(
+        FakeStore, "download_city_speed_limits", download_city_speed_limits
+    )
+    data_dir.mkdir()
+    await prepare.prepare_(**prepare_kwargs(tmp_path))
+
+    assert (data_dir / "city_fips_speed.csv").read_text() == original
+
+
+@pytest.mark.asyncio
 async def test_prepare_reports_failed_lodes_autodetection(
     tmp_path: pathlib.Path,
     fakes: dict[str, list[Any]],  # noqa: ARG001
