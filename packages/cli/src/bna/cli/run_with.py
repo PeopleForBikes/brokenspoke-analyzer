@@ -209,7 +209,7 @@ async def run_(  # noqa: C901, PLR0912, PLR0915
     with console.status("Importing..."):
         _, _, slug = analysis.osmnx_query(country, city, region)
         input_dir = data_dir / slug
-        await ingestor.all_wrapper(
+        ingestor.all_wrapper(
             city=city,
             country=country,
             data_dir=input_dir,

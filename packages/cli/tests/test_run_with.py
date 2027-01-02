@@ -46,7 +46,7 @@ def run_until_import(
     async def fake_prepare(**prepare_kwargs: Any) -> None:
         codes.append(prepare_kwargs["fips_code"])
 
-    async def stop_after_import(**import_kwargs: Any) -> None:
+    def stop_after_import(**import_kwargs: Any) -> None:
         codes.append(import_kwargs["fips_code"])
         raise ImportStoppedError
 
