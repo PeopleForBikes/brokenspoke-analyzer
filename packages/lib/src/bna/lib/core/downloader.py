@@ -133,8 +133,6 @@ async def autodetect_latest_lodes_year(
     state_abbrev: str,
 ) -> int:
     """Return the latest year of LODES data available for a specific US state."""
-    # Puerto Rico is part of the US but the US Census Bureau never collected
-    # employment data. As a result we are just skipping it.
     part = "aux"
     type_ = "JT00"
     lehd_url = yarl.URL(LODES_URL) / state_abbrev.lower() / "od"

@@ -119,7 +119,7 @@ async def prepare_(  # noqa: PLR0915
     )
 
     # Derive some information from the input.
-    state_abbrev, state_fips, _ = analysis.derive_state_info(region)
+    state_abbrev, state_fips, has_jobs_data = analysis.derive_state_info(region)
     osm_region = region or country
 
     async with downloader.create_session() as session:
@@ -183,11 +183,7 @@ async def prepare_(  # noqa: PLR0915
             with console.status("Downloading..."):
                 await bna_store.download_city_speed_limits(session)
 
-            if state_abbrev.lower() == "pr":
-                logger.warning(
-                    f"There is no LODES data for the state of '{state_abbrev}'",
-                )
-            else:
+            if has_jobs_data:
                 if not lodes_year:
                     console.log("[green]Autodetecting latest LODES year...")
                     try:
@@ -210,6 +206,8 @@ async def prepare_(  # noqa: PLR0915
                         state_abbrev,
                         lodes_year,
                     )
+            else:
+                logger.warning(f"There is no LODES data for '{state_abbrev}'")
 
             console.log("[green]Fetching US census blocks (2020)...")
             with console.status("Downloading..."):

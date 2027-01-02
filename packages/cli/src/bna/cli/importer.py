@@ -1,13 +1,34 @@
 """Define the import sub-command."""
 
 from typing import Annotated
+lazy import os
 
 import typer
 
 from bna.cli import common
 from bna.lib.core import ingestor
 
-StateAbbreviation = Annotated[str, typer.Argument(help="two-letter US state name")]
+
+def resolve_state_abbr(abbr: str) -> str:
+    """Resolve and validate US state abbreviation."""
+    # Ensure DC is considered a US state.
+    # https://github.com/unitedstates/python-us/issues/67
+    os.environ["DC_STATEHOOD"] = "1"
+    import us  # noqa: PLC0415
+
+    if abbr.upper() in {t.abbr for t in us.TERRITORIES}:
+        raise typer.BadParameter(f"There is no LODES data for '{abbr}'")
+    if abbr.upper() not in {s.abbr for s in us.STATES}:
+        raise typer.BadParameter(f"'{abbr}'")
+    return abbr.lower()
+
+
+StateAbbreviation = Annotated[
+    str,
+    typer.Argument(
+        help="two-letter US state abbreviation", callback=resolve_state_abbr
+    ),
+]
 
 app = typer.Typer()
 

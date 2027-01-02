@@ -304,10 +304,10 @@ def import_jobs(
     year, the latest one prepared in the input folder is imported.
     """
     state_abbrev = state_abbrev.lower()
-    # Puerto Rico is part of the US but the US Census Bureau never collected
-    # employment data. As a result we are just skipping it.
-    if state_abbrev == "pr":
-        logger.warning(f"There is no LODES data for the state of '{state_abbrev}'")
+    # Check if jobs data is available because the US Census Bureau
+    # never collected employment data for US territories.
+    if not analysis.has_jobs_data(state_abbrev):
+        logger.warning(f"There is no LODES data for '{state_abbrev}'")
         return
 
     # Use the latest prepared LODES year if not specified.
