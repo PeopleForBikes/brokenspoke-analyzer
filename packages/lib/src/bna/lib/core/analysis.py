@@ -190,6 +190,9 @@ def create_synthetic_population(
             if any(map(cell.intersects, boundaries)):
                 cells.append(cell)
 
+    # Seed the random number generator for reproducibility.
+    random.seed(42)
+
     # Create a geodataframe made of the cells overlapping with the area.
     # Add new columns to simulate US census data.
     blockid_len = 15
@@ -198,11 +201,8 @@ def create_synthetic_population(
             "geometry": cells,
             "POP20": population,
             "GEOID20": [
-                "".join(
-                    random.choice(string.ascii_lowercase)  # noqa: S311
-                    for x in range(blockid_len)
-                )
-                for _ in range(len(cells))
+                "".join(random.choices(string.ascii_lowercase, k=blockid_len))  # noqa: S311
+                for _ in cells
             ],
         },
         crs=utils.PSEUDO_MERCATOR_CRS,
