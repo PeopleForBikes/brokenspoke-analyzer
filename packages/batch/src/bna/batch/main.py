@@ -68,6 +68,7 @@ from bna.cli import (
 )
 from bna.lib import (
     constant,
+    utils,
 )
 
 BatchFile = Annotated[
@@ -114,18 +115,20 @@ def main(
 
     # Read the CSV file.
     with batch_file.open() as f:
-        reader = csv.DictReader(f)
+        reader = csv.DictReader(f, restval="")
 
         # Process each entry.
         for row in reader:
-            country = row["country"]
             city = row["city"]
-            # Check the FIPS code before the region defaults to the country, so
-            # that a US city without a state is refused, as by `bna run`.
+            country = utils.normalize_country_name(row["country"])
+            region = common.validate_region(country, row.get("region"))
+            # Check the FIPS code after the region was validated.
+            unresolved_fips = row.get("fips_code", common.DEFAULT_CITY_FIPS_CODE)
             fips_code = common.resolve_fips_code(
-                country, row.get("region"), row["fips_code"]
+                country=country,
+                region=region,
+                fips_code=unresolved_fips,
             )
-            region = row.get("region") or country
 
             # Run the analysis.
             run_with.compose(
@@ -134,7 +137,7 @@ def main(
                 export_dir=export_dir,
                 fips_code=fips_code,
                 lodes_year=lodes_year,
-                region=region,
+                region=region or country,
                 with_parts=with_parts,
                 worldpop_year=worldpop_year,
             )
