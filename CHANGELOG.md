@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning].
   take effect, and warns about the ones that need a restart. [#1357]
 - Connected census blocks at low stress only through a low-stress route, from
   the roads that belong to each block. [#1396]
+- CSV files encoded as UTF-8 w/ BOM (Excel's Default) are now decoded properly.
+  [#1440]
 
 [#1163]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1163
 [#1306]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1306
@@ -55,6 +57,7 @@ and this project adheres to [Semantic Versioning].
 [#1107]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1107
 [#1396]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1396
 [#1418]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1418
+[#1440]: https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1440
 
 ## [3.3.0] - 2026-10-29
 

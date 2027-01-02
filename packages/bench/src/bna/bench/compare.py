@@ -95,7 +95,7 @@ def load_csv(path: pathlib.Path) -> list[dict[str, object]]:
     Raises:
         ParseError: a row does not have as many fields as the header.
     """
-    with path.open(newline="", encoding="utf-8") as f:
+    with path.open(newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         rows: list[dict[str, object]] = []
         for row in reader:

@@ -39,7 +39,7 @@ def main() -> None:
     # Read and process the e2e test case file.
     csv_file = argument = sys.argv[1]
     e2e_cities = pathlib.Path(csv_file)
-    with e2e_cities.open(mode="r", encoding="utf-8") as file:
+    with e2e_cities.open(newline="", encoding="utf-8-sig") as file:
         reader = csv.DictReader(file)
         for row in reader:
             # Process the replacements

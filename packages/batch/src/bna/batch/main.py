@@ -113,7 +113,7 @@ def main(
         with_parts = [constant.ComputePart.MEASURE]
 
     # Read the CSV file.
-    with batch_file.open() as f:
+    with batch_file.open(newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
 
         # Process each entry.
