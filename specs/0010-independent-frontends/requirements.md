@@ -18,8 +18,8 @@ and a test keeps it that way. Users of the commands see no difference.
 
 - The new library `bna-frontend`, holding the shared options, defaults, console,
   logger setup and error handling, and the code that runs a full analysis.
-- Moving the FIPS code rules to `bna-lib`, since they are about cities and not
-  about an interface.
+- Moving the rules that check the state and the FIPS code of a city to
+  `bna-lib`, since they are about cities and not about an interface.
 - Moving the four frontends to both, and removing `bna.cli.common`.
 - A test that fails when a member depends on, or imports, a member it must not.
 - The packaging, the Docker image, `CLAUDE.md` and the documentation.
@@ -36,9 +36,9 @@ and a test keeps it that way. Users of the commands see no difference.
 
 ## Dependencies
 
-This feature depends on two changes, which must both be implemented and merged
+This feature depends on three changes, which must all be implemented and merged
 before it starts. Everywhere below, "before this feature" means the code with
-both of them.
+all of them.
 
 - **`specs/0009-hide-stack-traces`**, implemented by
   [#1429](https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1429). It
@@ -49,6 +49,10 @@ both of them.
 - **[#1438](https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1438)**,
   which has no specification. It gives the logger and the spinners one Rich
   console, also in `bna.cli.common`.
+- **[#1410](https://github.com/PeopleForBikes/brokenspoke-analyzer/pull/1410)**,
+  which has no specification. It changes the rules for the state and the FIPS
+  code of a city, and how `bna` reports a city that breaks them. This feature
+  moves these rules, and must not start from the older ones.
 
 ## Glossary
 
@@ -61,9 +65,10 @@ both of them.
   `bna-bench` or `bna-cache-warmer`.
 - **Shared_Console**: The one Rich console, writing to standard error, that
   #1438 introduces.
-- **FIPS_Rules**: The rules giving the FIPS code that a city is analyzed with: a
-  non-US city always uses `0000000`, and a US city needs a state and a code of 1
-  to 7 digits, which is padded with zeros to 7.
+- **City_Rules**: The rules of #1410 for the state and the FIPS code of a city.
+  A US city needs a known state, and a code of 1 to 7 digits that belongs to
+  that state, which is padded with zeros to 7. A non-US city always uses
+  `0000000`.
 - **Full_Analysis**: The prepare, import, compute and export steps for one city,
   as `bna run` and `bna run-with compose` run them.
 
@@ -107,7 +112,7 @@ other.
 6. The Frontend_Library SHALL name each of its modules after what it holds, and
    SHALL have no catch-all module, such as `common`: everything in this library
    is common to the frontends.
-7. The Core_Library SHALL provide the FIPS_Rules, and every Frontend and the
+7. The Core_Library SHALL provide the City_Rules, and every Frontend and the
    Frontend_Library SHALL use them from there.
 
 ### Requirement 3: A guard against new dependencies
@@ -149,11 +154,11 @@ as before, so that the upgrade costs me nothing.
 5. WHILE no `-v` flag is given, `bna run-with compose` and `bna-batch` SHALL
    hide the output of `docker compose up`, and WHILE at least one is given, they
    SHALL show it.
-6. IF the FIPS code of a US city is not 1 to 7 digits, an empty one included,
-   THEN `bna` and `bna-batch` SHALL report it as a usage error and exit with
-   code 2, and IF a US city has no state, or `0` as its FIPS code, THEN they
-   SHALL report it as an unexpected error and exit with code 1, as before this
-   feature.
+6. IF a US city breaks the City_Rules, THEN `bna` SHALL report a usage error
+   naming the argument and exit with code 2, and `bna-batch` SHALL report an
+   unexpected error and exit with code 1, as before this feature.
+7. WHEN a FIPS code other than `0` is given for a non-US city, `bna` and
+   `bna-batch` SHALL log a warning that it is ignored, and analyze the city.
 
 ### Requirement 5: One console
 

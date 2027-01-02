@@ -4,22 +4,22 @@
 
 Two things that the other frontends use from `bna-cli` move out of it:
 
-- **`bna.cli.common`** is split by purpose. Its FIPS code rules go to
-  `bna.lib.fips`, in the core library. The rest goes to a new workspace member,
-  `bna-frontend`, in the modules `defaults`, `options`, `console`, `logs` and
-  `errors`.
+- **`bna.cli.common`** is split by purpose. Its rules for the state and the FIPS
+  code of a city go to `bna.lib.city_rules`, in the core library. The rest goes
+  to a new workspace member, `bna-frontend`, in the modules `defaults`,
+  `options`, `console`, `logs` and `errors`.
 - **The code that runs a full analysis**, now spread over `bna.cli.run_with`,
   `prepare`, `configure` and `export`, goes to `bna.frontend.pipeline` and
   `bna.frontend.prepare`.
 
 The `bna` commands keep their Typer signatures and become thin wrappers. This is
 a move, not a rewrite: the bodies of the functions do not change, apart from the
-names they call. The one exception is the error for an invalid FIPS code, which
-can no longer be a Typer error.
+names they call.
 
 This design builds on the code as it is after `specs/0009-hide-stack-traces`
-(#1429) and #1438. Names such as `configure_logging`, `run_app`, `Verbose`,
-`log_level` and `console` come from them.
+(#1429), #1438 and #1410. `configure_logging`, `run_app`, `Verbose` and
+`log_level` come from the first, `console` from the second, and
+`validate_region`, `resolve_fips_code` and their Typer callbacks from the third.
 
 ### Decisions
 
@@ -36,6 +36,9 @@ And these follow from the code:
 
 - **No alias for `bna.cli.common`.** It would be a trap: importing `log_level`
   by name copies its value, so the old name would never see `-v`.
+- **The city rules go to `bna-lib`, their Typer callbacks do not.** #1410
+  already separates the two: the rules raise a `ValueError`, and a callback
+  turns it into a usage error.
 - **The pipeline does not go to `bna-lib`**, which would then need `rich` and a
   console for its progress messages.
 - **`logs`, not `logging`**: `pipeline` also needs the `logging` module of the
@@ -60,45 +63,40 @@ arrow means "imports":
 ```text
 pipeline ──→ prepare ──→ console, defaults
    └───────→ console, defaults, logs
-options ───→ logs
+options ───→ logs, and bna.lib.city_rules
 errors ────→ logs ─────→ console
 ```
 
-| Frontend           | Uses from `bna.frontend`                    | Uses `bna.lib.fips` |
-| :----------------- | :------------------------------------------ | :------------------ |
-| `bna-cli`          | All the modules                             | Yes                 |
-| `bna-batch`        | `options`, `defaults`, `errors`, `pipeline` | Yes                 |
-| `bna-bench`        | `options`, `console`                        | No                  |
-| `bna-cache-warmer` | `options`, `console`, `errors`              | No                  |
+| Frontend           | Uses from `bna.frontend`                    | Calls `bna.lib.city_rules`         |
+| :----------------- | :------------------------------------------ | :--------------------------------- |
+| `bna-cli`          | All the modules                             | Through the callbacks of `options` |
+| `bna-batch`        | `options`, `defaults`, `errors`, `pipeline` | Directly                           |
+| `bna-bench`        | `options`, `console`                        | No                                 |
+| `bna-cache-warmer` | `options`, `console`, `errors`              | No                                 |
 
 ## Components and Interfaces
 
-### `packages/lib/src/bna/lib/fips.py`
+### `packages/lib/src/bna/lib/city_rules.py`
 
 ```python
-class InvalidFIPSCodeError(ValueError):
-    """The FIPS code is not 1 to 7 digits."""
-
-
-def normalize_fips_code(value: str) -> str: ...
+def validate_region(country: str, region: str | None) -> str | None: ...
 
 
 def resolve_fips_code(country: str, region: str | None, fips_code: str) -> str: ...
 ```
 
-Both functions come from `bna.cli.common`, with their doctests.
-`normalize_fips_code` raises `InvalidFIPSCodeError` instead of
-`typer.BadParameter`, with the same message. `resolve_fips_code` lets it
-through, and still raises a plain `ValueError` for a US city without a state or
-a code of its own.
+Both functions come from `bna.cli.common` as #1410 leaves them: same body, same
+doctests, same `ValueError` messages, same warning. They need nothing that
+`bna-lib` does not have: `constant`, `utils`, `core.analysis` and `loguru`. Only
+the parts of their docstrings that name Typer callbacks change.
 
-The new error needs its own class because the two cases must stay different for
-users (Requirement 4.6). Two places turn it into `typer.BadParameter`:
+They are called in two ways, which keep their different exit codes (Requirement
+4.6):
 
-- the callback of the `FIPSCode` option type, for every `bna` command. By the
-  time a command calls `resolve_fips_code`, its code is already valid;
-- `bna-batch`, around its call to `resolve_fips_code`, since its codes come from
-  a file and not from an option.
+- the `bna` commands call them through the callbacks of the `Region` and
+  `FIPSCode` types, which turn a `ValueError` into a `typer.BadParameter`;
+- `bna-batch` calls them for each row of its file, and lets the `ValueError`
+  through to `run_app`.
 
 ### `packages/frontend/pyproject.toml`
 
@@ -113,15 +111,15 @@ members.
 `bna-bench --help` does not load what `pipeline` needs. There is no
 `packages/frontend/src/bna/__init__.py`.
 
-| Module        | Holds                                                                                                                         | Comes from                      |
-| :------------ | :---------------------------------------------------------------------------------------------------------------------------- | :------------------------------ |
-| `defaults.py` | The `DEFAULT_*` values, those of `bna.lib.constant` included                                                                  | `bna.cli.common`                |
-| `options.py`  | The Typer arguments and options, `ExportDirKwargs`, `export_dir_kwargs`, `version_callback`, and the new `fips_code_callback` | `bna.cli.common`                |
-| `console.py`  | `console`, `echo_cleaning_report`                                                                                             | `bna.cli.common`                |
-| `logs.py`     | `log_level`, `configure_logging`                                                                                              | `bna.cli.common`                |
-| `errors.py`   | `run_app`                                                                                                                     | `bna.cli.common`                |
-| `prepare.py`  | `prepare_city`                                                                                                                | `prepare_` of `bna.cli.prepare` |
-| `pipeline.py` | The functions below                                                                                                           | Several modules of `bna.cli`    |
+| Module        | Holds                                                                                                                                                 | Comes from                      |
+| :------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------ |
+| `defaults.py` | The `DEFAULT_*` values, those of `bna.lib.constant` included                                                                                          | `bna.cli.common`                |
+| `options.py`  | The Typer arguments and options, `ExportDirKwargs`, `export_dir_kwargs`, `version_callback`, `validate_region_from_cli`, `resolve_fips_code_from_cli` | `bna.cli.common`                |
+| `console.py`  | `console`, `echo_cleaning_report`                                                                                                                     | `bna.cli.common`                |
+| `logs.py`     | `log_level`, `configure_logging`                                                                                                                      | `bna.cli.common`                |
+| `errors.py`   | `run_app`                                                                                                                                             | `bna.cli.common`                |
+| `prepare.py`  | `prepare_city`                                                                                                                                        | `prepare_` of `bna.cli.prepare` |
+| `pipeline.py` | The functions below                                                                                                                                   | Several modules of `bna.cli`    |
 
 How the other modules read them:
 
@@ -132,19 +130,9 @@ How the other modules read them:
 - `from bna.frontend import defaults, options`, then `options.Country` and
   `defaults.DEFAULT_BUFFER`.
 
-`fips_code_callback` is the callback of `FIPSCode`:
-
-```python
-def fips_code_callback(value: str) -> str:
-    """Normalize a FIPS code, reporting an invalid one as a usage error."""
-    try:
-        return fips.normalize_fips_code(value)
-    except fips.InvalidFIPSCodeError as e:
-        raise typer.BadParameter(str(e)) from e
-```
-
-Typer prints exactly the same usage error as with today's callback (checked with
-`12a4`, `123` and an empty code).
+`validate_region_from_cli` and `resolve_fips_code_from_cli` are the callbacks
+that #1410 adds, without their leading underscore. They read the country, and
+the region, from `ctx.params`, so `Country` and `Region` must stay eager.
 
 `configure_logging` must pass `console` to `RichHandler`. #1438 and #1429 each
 change that line, in different files, so whichever merges second has to combine
@@ -164,6 +152,9 @@ them.
 - Parameters have plain types (`str | None`, `int`), not the Typer types of
   `options`: these functions are not commands. `bna-lib` did the same when it
   was split (`specs/0002-uv-workspace/deviations.md`, 4).
+- `run_analysis` and `run_with_compose` do not check the city. Since #1410,
+  their callers do: they must pass a country from `normalize_country_name`, and
+  a region and a FIPS code that follow the city rules. Their docstrings say it.
 - `run_analysis` calls `prepare.prepare_city` through the module, and
   `export_local`. For S3 and R2 it calls `bna.lib.core.exporter` directly: the
   helpers `export.s3_`, `s3_custom_`, `r2_` and `r2_custom_` only forward their
@@ -173,8 +164,8 @@ them.
 
 ### `packages/cli`
 
-- `common.py` is gone. Each `common.X` becomes `options.X`, `defaults.X`,
-  `fips.X` or `console`. An import that was `lazy` stays `lazy`.
+- `common.py` is gone. Each `common.X` becomes `options.X`, `defaults.X` or
+  `console`. An import that was `lazy` stays `lazy`.
 - `run_with.py` keeps the `compose` command, which returns
   `pipeline.run_with_compose(...)`. `run.py` calls `pipeline.run_analysis`.
 - `prepare.py` keeps `prepare_cmd`, which calls `prepare_city`.
@@ -184,11 +175,11 @@ them.
 
 ### The other frontends
 
-| Member         | Code                                                                                                                          | `pyproject.toml`                                                         |
-| :------------- | :---------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------- |
-| `batch`        | New imports; `run_with.compose` becomes `pipeline.run_with_compose`; an `InvalidFIPSCodeError` becomes a `typer.BadParameter` | `bna-cli` becomes `bna-frontend`                                         |
-| `bench`        | New imports                                                                                                                   | `bna-cli` becomes `bna-frontend`; `rich` stays, for the report           |
-| `cache-warmer` | New imports                                                                                                                   | `bna-cli` becomes `bna-frontend`; remove `rich` if #1438 has not already |
+| Member         | Code                                                                                                                                     | `pyproject.toml`                                                         |
+| :------------- | :--------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------- |
+| `batch`        | New imports; `run_with.compose` becomes `pipeline.run_with_compose`; `validate_region` and `resolve_fips_code` from `bna.lib.city_rules` | `bna-cli` becomes `bna-frontend`                                         |
+| `bench`        | New imports                                                                                                                              | `bna-cli` becomes `bna-frontend`; `rich` stays, for the report           |
+| `cache-warmer` | New imports                                                                                                                              | `bna-cli` becomes `bna-frontend`; remove `rich` if #1438 has not already |
 
 Each change applies to `[project] dependencies` and to `[tool.uv.sources]`.
 
@@ -234,8 +225,8 @@ both functions also refuse `typer`. Imports built from strings
 ### Documentation
 
 - `CLAUDE.md`:
-  - the architecture: a `packages/frontend/` entry, `fips.py` in the library,
-    and the dependencies of the other members;
+  - the architecture: a `packages/frontend/` entry, `city_rules.py` in the
+    library, and the dependencies of the other members;
   - the conventions that name `bna.cli.common`, about the `DEFAULT_*` values and
     `version_callback`;
   - the `bna-bench` acceptance check: add `packages/frontend/**` to **Applies
@@ -245,7 +236,7 @@ both functions also refuse `typer`. Imports built from strings
   and `packages/bench`, which is missing.
 - `docs/source/`: a `frontend/` folder with an `index.rst` and one page per
   module, in the style of `cli/`, listed in the main `index.rst`;
-  `lib/bna.lib.fips.rst`; no more `cli/bna.cli.common.rst`. `conf.py` adds
+  `lib/bna.lib.city_rules.rst`; no more `cli/bna.cli.common.rst`. `conf.py` adds
   `frontend` to the members on `sys.path`.
 
 ## Data Models
@@ -264,19 +255,20 @@ None. The only state is `logs.log_level` and `console.console`.
    these two.
 4. `bna run`, `bna run-with compose` and `bna-batch` run the same
    `run_analysis`.
-5. An `InvalidFIPSCodeError` never reaches the user as an unexpected error.
+5. `bna-lib` holds the only copy of the city rules, and both `bna` and
+   `bna-batch` apply them before the analysis starts.
 6. The cleanup of `run_with_compose` runs whatever happened before, and never
    hides the error that stopped the analysis.
 
 ## Error Handling
 
-| Error                                         | Raised by                                        | What the user sees, as today                    |
-| :-------------------------------------------- | :----------------------------------------------- | :---------------------------------------------- |
-| Invalid FIPS code                             | `fips.normalize_fips_code`, then converted       | Usage error, exit 2                             |
-| US city without a state, or with the code `0` | `fips.resolve_fips_code`                         | One line, exit 1                                |
-| `docker compose up` fails                     | `run_with_compose`, after logging Docker's error | One line, exit 1                                |
-| The cleanup fails too                         | `run_with_compose`, as a warning                 | The first error, exit 1                         |
-| Any other unexpected error                    | `errors.run_app`                                 | One line, or the stack trace from `-vv`, exit 1 |
+| Error                                           | Raised by                                               | What the user sees, as today                    |
+| :---------------------------------------------- | :------------------------------------------------------ | :---------------------------------------------- |
+| A US city breaks the city rules, in `bna`       | `city_rules`, then converted by a callback of `options` | Usage error, exit 2                             |
+| A US city breaks the city rules, in `bna-batch` | `city_rules`                                            | One line, exit 1                                |
+| `docker compose up` fails                       | `run_with_compose`, after logging Docker's error        | One line, exit 1                                |
+| The cleanup fails too                           | `run_with_compose`, as a warning                        | The first error, exit 1                         |
+| Any other unexpected error                      | `errors.run_app`                                        | One line, or the stack trace from `-vv`, exit 1 |
 
 `bna-bench` keeps its own `main()`, which exits with 2 (spec 0009).
 
@@ -287,8 +279,10 @@ None. The only state is `logs.log_level` and `console.console`.
 - **`specs/0008-bna-bench`**, Requirement 11.2, asks `bna-bench` to depend on
   `bna-cli`. This feature replaces that criterion. Neither specification is
   edited.
+- **#1410** must be merged first too. It touches most of the files that this
+  feature moves.
 - **#1448** keeps `resolve_fips_code` out of its reader because the library
-  could not import it. With `bna.lib.fips`, the reader can apply the rules
+  could not import it. With `bna.lib.city_rules`, the reader can apply the rules
   itself. The issue should say so once this specification is approved.
 - **`bna-bench` comparisons** across this change work: each tree is built with
   `uv sync --all-packages` from its own lock file.
@@ -297,21 +291,21 @@ None. The only state is `logs.log_level` and `console.console`.
 
 ## Testing Strategy
 
-**Tests move with the code they cover.** Apart from the error class of an
-invalid FIPS code, no assertion changes: only imports and the targets of
-`monkeypatch` do. That is the evidence for Requirement 4.
+**Tests move with the code they cover.** No assertion changes: only imports and
+the targets of `monkeypatch` do. That is the evidence for Requirement 4.
 
-| From `packages/cli/tests/` | Moves to                                                                                                                                           | Stays                                                  |
-| :------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------- |
-| `test_common.py`           | FIPS rules: `packages/lib/tests/test_fips.py`. Logger: `packages/frontend/tests/test_logs.py`. `run_app`: `packages/frontend/tests/test_errors.py` | Nothing                                                |
-| `test_prepare.py`          | Tests of `prepare_`, with their fakes: `packages/frontend/tests/test_prepare.py`                                                                   | Tests of `prepare_cmd`                                 |
-| `test_run_with.py`         | Tests that call `run_` or `compose` directly: `packages/frontend/tests/test_pipeline.py`                                                           | Tests that go through `root`, such as the one for `-v` |
-| `test_importer.py`         | Nothing                                                                                                                                            | All of it, with new `monkeypatch` targets              |
+| From `packages/cli/tests/` | Moves to                                                                                                                                                                                                       | Stays                                                  |
+| :------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------- |
+| `test_common.py`           | City rules: `packages/lib/tests/test_city_rules.py`. Callbacks: `packages/frontend/tests/test_options.py`. Logger: `packages/frontend/tests/test_logs.py`. `run_app`: `packages/frontend/tests/test_errors.py` | Nothing                                                |
+| `test_prepare.py`          | Tests of `prepare_`, with their fakes: `packages/frontend/tests/test_prepare.py`                                                                                                                               | Tests of `prepare_cmd`                                 |
+| `test_run_with.py`         | Tests that call `run_` or `compose` directly: `packages/frontend/tests/test_pipeline.py`                                                                                                                       | Tests that go through `root`, such as the one for `-v` |
+| `test_importer.py`         | Nothing                                                                                                                                                                                                        | All of it, with new `monkeypatch` targets              |
 
 **New tests:**
 
-- an invalid FIPS code is a usage error with exit code 2, in a `bna` command and
-  in `bna-batch`, which has no such test today;
+- through the console script, `bna-batch` reports a US city that breaks the
+  rules in one line and exits with 1, and warns about the FIPS code of a non-US
+  city;
 - `run_analysis` calls the right function of `exporter`, with the right
   arguments, for each value of `exporter.Exporter`;
 - the guard, on fake members: one per kind of import and of declaration. A guard
@@ -319,6 +313,10 @@ invalid FIPS code, no assertion changes: only imports and the targets of
 
 **The command lines are compared with the base.** The `--help` of every command
 and subcommand, with the same `COLUMNS`, must be identical before and after.
+
+**When comparing output with the base**, ignore the file name and line number
+that Rich prints at the end of a log line, such as `run_with.py:157`. They name
+the module that logs, so they change when the code moves.
 
 **Each frontend is installed alone**: in an empty virtual environment, from the
 wheels of `bna-lib`, `bna-frontend` and that frontend.
@@ -355,5 +353,5 @@ otherwise.
 
 ## Dependencies
 
-No new third-party package. `specs/0009-hide-stack-traces` (#1429) and #1438
-must have merged.
+No new third-party package. Three pull requests must have merged: #1429, which
+implements `specs/0009-hide-stack-traces`, #1438 and #1410.

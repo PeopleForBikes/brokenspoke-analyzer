@@ -4,7 +4,7 @@
 
 The work is two stacked pull requests, each leaving `main` working:
 
-1. **Tasks 1 to 5**: move the FIPS rules to `bna-lib`, create `bna-frontend`
+1. **Tasks 1 to 5**: move the city rules to `bna-lib`, create `bna-frontend`
    with the rest of `bna.cli.common`, and move the four frontends to them.
    `bna-bench` and `bna-cache-warmer` become independent.
 2. **Tasks 6 to 11**: move the code that runs a full analysis, which frees
@@ -16,9 +16,16 @@ Issue:
 ## Tasks
 
 - [ ] 1. Check the starting point
-  - `specs/0009-hide-stack-traces` (#1429) and #1438 have merged:
-    `configure_logging`, `log_level`, `run_app`, `Verbose` and `console` exist
-    in `packages/cli/src/bna/cli/common.py`. Stop if one is missing.
+  - Three pull requests have merged, and `packages/cli/src/bna/cli/common.py`
+    holds what each one adds. Stop if anything is missing:
+    - #1429, for `specs/0009-hide-stack-traces`: `configure_logging`,
+      `log_level`, `run_app` and `Verbose`;
+    - #1438: `console`;
+    - #1410: `validate_region`, `resolve_fips_code` and their two Typer
+      callbacks.
+  - Compare these with `design.md`, which was written from the open pull
+    requests. If one changed in a way that matters, update the specification
+    first.
   - `git grep -n "Console(stderr=True)" packages` finds one line, in
     `common.py`, and `configure_logging` passes that `console` to `RichHandler`.
     If not, fix it first, with a test.
@@ -27,29 +34,28 @@ Issue:
     `uv run pytest --collect-only -q`. Tasks 5 and 10 compare them.
   - _Requirements: 4.1, 5.1, 5.2_
 
-- [ ] 2. Move the FIPS rules to the core library
+- [ ] 2. Move the city rules to the core library
   - [ ] 2.1 Move the code
-    - Create `packages/lib/src/bna/lib/fips.py` with `InvalidFIPSCodeError`,
-      `normalize_fips_code` and `resolve_fips_code`, as in `design.md`, and
-      remove both functions from `packages/cli/src/bna/cli/common.py`.
-    - In `common.py`, add `fips_code_callback` and make it the callback of
-      `FIPSCode`.
-    - In `packages/cli/src/bna/cli/importer.py`, `prepare.py` and `run_with.py`,
-      call `fips.resolve_fips_code`.
-    - In `packages/batch/src/bna/batch/main.py`, do the same, and turn an
-      `InvalidFIPSCodeError` into a `typer.BadParameter` with the same message.
-    - _Requirements: 2.3, 2.7, 4.6_
+    - Create `packages/lib/src/bna/lib/city_rules.py` with `validate_region` and
+      `resolve_fips_code`, and remove both from
+      `packages/cli/src/bna/cli/common.py`. Change only the parts of their
+      docstrings that name the Typer callbacks.
+    - In `common.py`, rename the two callbacks `validate_region_from_cli` and
+      `resolve_fips_code_from_cli`, and make them call `city_rules`.
+    - In `packages/batch/src/bna/batch/main.py`, call `city_rules` instead of
+      `common`.
+    - _Requirements: 2.3, 2.7, 4.6, 4.7_
   - [ ] 2.2 Test it
-    - Move the FIPS tests of `packages/cli/tests/test_common.py` to
-      `packages/lib/tests/test_fips.py`. An invalid code now raises
-      `InvalidFIPSCodeError`; no other assertion changes.
-    - In `packages/cli/tests/test_prepare.py` and
-      `packages/batch/tests/test_main.py`, test that an invalid code is a usage
-      error with exit code 2 and the message of today. Check that the batch test
-      fails without the conversion.
-    - _Requirements: 4.2, 4.6_
+    - Move the tests of both functions from `packages/cli/tests/test_common.py`
+      to `packages/lib/tests/test_city_rules.py`. The tests of the callbacks
+      stay until task 3.4. Assertions do not change.
+    - In `packages/batch/tests/test_main.py`, run `main.app()` with `sys.argv`
+      patched, and test that a US city with an unknown state is one line on
+      standard error with exit code 1, and that the FIPS code of a non-US city
+      logs a warning and runs the analysis.
+    - _Requirements: 4.2, 4.6, 4.7_
   - [ ] 2.3 Document it
-    - Add `docs/source/lib/bna.lib.fips.rst`, and list it in
+    - Add `docs/source/lib/bna.lib.city_rules.rst`, and list it in
       `docs/source/lib/index.rst`.
     - _Requirements: 7.4_
 
@@ -77,11 +83,11 @@ Issue:
     - _Requirements: 2.1, 2.6, 5.2_
   - [ ] 3.4 Move the tests
     - Split what is left of `packages/cli/tests/test_common.py` between
-      `packages/frontend/tests/test_logs.py` and `test_errors.py`, and remove
-      it. Assertions do not change.
+      `test_options.py` (the callbacks), `test_logs.py` and `test_errors.py`, in
+      `packages/frontend/tests/`, and remove it. Assertions do not change.
     - In `test_logs.py`, test that the handler that `configure_logging` adds
       uses `console.console`.
-    - _Requirements: 2.5, 4.2, 5.1_
+    - _Requirements: 2.5, 4.2, 4.6, 4.7, 5.1_
   - [ ] 3.5 Document it
     - Create `docs/source/frontend/index.rst` and one page each for `console`,
       `defaults`, `errors` and `logs`, named like the one of `options`. Update
@@ -115,7 +121,7 @@ Issue:
   - [ ] 4.4 Update the changelog
     - In the `Unreleased` section of `CHANGELOG.md`, under **Changed**, say that
       `bna.cli.common` is removed and name the modules that replace it,
-      `bna.lib.fips` included, with a link to #1450.
+      `bna.lib.city_rules` included, with a link to #1450.
     - _Requirements: 7.5_
 
 - [ ] 5. Checkpoint - first pull request
@@ -142,7 +148,8 @@ Issue:
       `run_with_compose`, `remove_containers`, `configure_docker`,
       `export_local` and `save_results`, as in `design.md`. Change no message,
       default or order of the steps.
-    - Give each function its full docstring.
+    - Give each function its full docstring. Those of `run_analysis` and
+      `run_with_compose` say that the caller must have checked the city.
     - _Requirements: 2.4, 4.2, 4.3, 4.4, 4.5, 5.1_
   - [ ] 6.3 Write the `bna` side
     - Create again `packages/cli/src/bna/cli/prepare.py` with `app` and
@@ -224,7 +231,8 @@ Issue:
     Testing Strategy of `design.md`, for both cities: every file is `SAME`.
   - With the same fake `docker`, made to fail on `compose up` and then on
     `compose rm`, compare the output and the exit code of `bna-batch` and of
-    `bna run-with compose` with the base, without a flag and with `-v`.
+    `bna run-with compose` with the base, without a flag and with `-v`. Ignore
+    the file name and line number that Rich prints at the end of a log line.
   - **By a person**, outside the sandbox: `just docker-build`, then run the
     image with `--version` and with `run-with compose --help`.
   - _Requirements: 4.2, 4.3, 4.4, 4.5, 6.1_
@@ -240,4 +248,4 @@ Issue:
 - New function names take no leading underscore.
 - `bna.cli.run` has a module variable `verbose` that nothing reads. Leave it.
 - If #1448 is implemented first, its callers of `resolve_fips_code` move to
-  `bna.lib.fips` with the others, in task 2.1.
+  `bna.lib.city_rules` with the others, in task 2.1.
