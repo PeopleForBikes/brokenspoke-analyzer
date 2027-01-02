@@ -13,6 +13,7 @@ dependencies = [
   "aiohttp>=3.14.5,<4",
   "bna-cli",
   "bna-lib",
+  "obstore>=0.12.1",
   "pycountry>=26.2.16",
   "pyrosm>=0.26.0",
   "rich>=15.0.0,<16",
