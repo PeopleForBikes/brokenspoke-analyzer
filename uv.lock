@@ -349,7 +349,6 @@ dependencies = [
     { name = "bna-lib" },
     { name = "pycountry" },
     { name = "pyrosm" },
-    { name = "rich" },
     { name = "typer" },
     { name = "us" },
 ]
@@ -361,7 +360,6 @@ requires-dist = [
     { name = "bna-lib", editable = "packages/lib" },
     { name = "pycountry", specifier = ">=26.2.16" },
     { name = "pyrosm", specifier = ">=0.26.0" },
-    { name = "rich", specifier = ">=15.0.0,<16" },
     { name = "typer", specifier = ">=0.29.2,<0.30" },
     { name = "us", specifier = ">=3.2.0,<5" },
 ]
