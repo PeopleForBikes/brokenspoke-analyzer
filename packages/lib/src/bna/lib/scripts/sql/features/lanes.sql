@@ -7,6 +7,10 @@ SET
     ft_lanes = NULL, tf_lanes = NULL, ft_cross_lanes = NULL,
     tf_cross_lanes = NULL;
 
+-- The direction of a one-way comes from one_way_car (one_way.sql), which
+-- also covers the one-way implied by a roundabout.
+-- Lanes are halved only on ways that one_way.sql leaves two-way and that are
+-- tagged as such (no oneway tag, or oneway=no).
 -- noqa: disable=RF05
 UPDATE neighborhood_ways
 SET
@@ -20,7 +24,9 @@ SET
                 ),
                 1       -- only one dimension
             )
-        WHEN osm."turn:lanes" IS NOT NULL AND osm.oneway IN ('1', 'yes')
+        WHEN
+            osm."turn:lanes" IS NOT NULL
+            AND neighborhood_ways.one_way_car = 'ft'
             THEN array_length(
                 regexp_split_to_array(
                     osm."turn:lanes",
@@ -30,10 +36,11 @@ SET
             )
         WHEN osm."lanes:forward" IS NOT NULL
             THEN substring(osm."lanes:forward" FROM '\d+')::INT
-        WHEN osm.lanes IS NOT NULL AND osm.oneway IN ('1', 'yes')
+        WHEN osm.lanes IS NOT NULL AND neighborhood_ways.one_way_car = 'ft'
             THEN substring(osm.lanes FROM '\d+')::INT
         WHEN
             osm.lanes IS NOT NULL
+            AND neighborhood_ways.one_way_car IS NULL
             AND (osm.oneway IS NULL OR osm.oneway = 'no')
             THEN ceil(substring(osm.lanes FROM '\d+')::FLOAT / 2)
     END,
@@ -47,7 +54,9 @@ SET
                 ),
                 1       -- only one dimension
             )
-        WHEN osm."turn:lanes" IS NOT NULL AND osm.oneway = '-1'
+        WHEN
+            osm."turn:lanes" IS NOT NULL
+            AND neighborhood_ways.one_way_car = 'tf'
             THEN array_length(
                 regexp_split_to_array(
                     osm."turn:lanes",
@@ -57,10 +66,11 @@ SET
             )
         WHEN osm."lanes:backward" IS NOT NULL
             THEN substring(osm."lanes:backward" FROM '\d+')::INT
-        WHEN osm.lanes IS NOT NULL AND osm.oneway = '-1'
+        WHEN osm.lanes IS NOT NULL AND neighborhood_ways.one_way_car = 'tf'
             THEN substring(osm.lanes FROM '\d+')::INT
         WHEN
             osm.lanes IS NOT NULL
+            AND neighborhood_ways.one_way_car IS NULL
             AND (osm.oneway IS NULL OR osm.oneway = 'no')
             THEN ceil(substring(osm.lanes FROM '\d+')::FLOAT / 2)
     END,
@@ -77,7 +87,9 @@ SET
                 ),
                 1               -- only one dimension
             )
-        WHEN osm."turn:lanes" IS NOT NULL AND osm.oneway IN ('1', 'yes')
+        WHEN
+            osm."turn:lanes" IS NOT NULL
+            AND neighborhood_ways.one_way_car = 'ft'
             THEN array_length(
                 array_remove(
                     regexp_split_to_array(
@@ -90,10 +102,11 @@ SET
             )
         WHEN osm."lanes:forward" IS NOT NULL
             THEN substring(osm."lanes:forward" FROM '\d+')::INT
-        WHEN osm.lanes IS NOT NULL AND osm.oneway IN ('1', 'yes')
+        WHEN osm.lanes IS NOT NULL AND neighborhood_ways.one_way_car = 'ft'
             THEN substring(osm.lanes FROM '\d+')::INT
         WHEN
             osm.lanes IS NOT NULL
+            AND neighborhood_ways.one_way_car IS NULL
             AND (osm.oneway IS NULL OR osm.oneway = 'no')
             THEN ceil(substring(osm.lanes FROM '\d+')::FLOAT / 2)
     END,
@@ -110,7 +123,9 @@ SET
                 ),
                 1               -- only one dimension
             )
-        WHEN osm."turn:lanes" IS NOT NULL AND osm.oneway = '-1'
+        WHEN
+            osm."turn:lanes" IS NOT NULL
+            AND neighborhood_ways.one_way_car = 'tf'
             THEN array_length(
                 array_remove(
                     regexp_split_to_array(
@@ -123,10 +138,11 @@ SET
             )
         WHEN osm."lanes:backward" IS NOT NULL
             THEN substring(osm."lanes:backward" FROM '\d+')::INT
-        WHEN osm.lanes IS NOT NULL AND osm.oneway = '-1'
+        WHEN osm.lanes IS NOT NULL AND neighborhood_ways.one_way_car = 'tf'
             THEN substring(osm.lanes FROM '\d+')::INT
         WHEN
             osm.lanes IS NOT NULL
+            AND neighborhood_ways.one_way_car IS NULL
             AND (osm.oneway IS NULL OR osm.oneway = 'no')
             THEN ceil(substring(osm.lanes FROM '\d+')::FLOAT / 2)
     END,
