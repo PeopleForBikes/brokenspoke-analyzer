@@ -14,6 +14,7 @@ lazy from sqlalchemy.engine import (
     Connection,
     Engine,
 )
+lazy from sqlalchemy.exc import DBAPIError
 
 from bna.lib.core import (
     runner,
@@ -25,8 +26,12 @@ INSUFFICIENT_PRIVILEGE = "42501"
 
 def execute_query(engine: Engine, query: str) -> None:
     """Execute a query and commit it."""
-    with engine.begin() as conn:
-        conn.execute(text(query))
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(query))
+    except DBAPIError as e:
+        e.statement = None
+        raise
 
 
 def execute_sql_file(
