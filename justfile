@@ -1,4 +1,4 @@
-set positional-arguments := true
+set positional-arguments
 
 pkg := "packages"
 lib_pkg := pkg / "lib"
@@ -34,7 +34,6 @@ lint-python:
 
 # Lint SQL files.
 # Only the repository configuration is read, in a single process, so the
-
 # recipe also runs inside sandboxes denying access outside the repository.
 lint-sql:
     uv run sqlfluff lint --ignore-local-config --config pyproject.toml --processes 1 {{ sql_dir }}
@@ -145,7 +144,6 @@ nono-claude profile="pfb-claude":
 
 # No Docker on purpose: start the database with `just compose-up` beforehand. See
 # the "AI agents in the nono sandbox" section of docs/source/CONTRIBUTING.md.
-
 # Use nono sandbox for Claude -- skip-permissions and BNA data sources.
 nono-claude-danger profile="pfb-claude":
     nono run \
