@@ -2,7 +2,6 @@
 
 from typing import Annotated
 
-import rich
 import typer
 
 from bna.lib.database import dbcore
@@ -14,13 +13,12 @@ PGUser = Annotated[str, typer.Argument(help="PostgreSQL user name to connect as"
 
 
 app = typer.Typer()
-console = rich.get_console()
 
 
 @app.command()
 def docker(database_url: common.DatabaseURL) -> None:
     """Configure a database running in a Docker container."""
-    console.log("[green]Configuring the Docker database...")
+    common.console.log("[green]Configuring the Docker database...")
     engine = dbcore.create_psycopg_engine(database_url)
     dbcore.configure_docker_db(engine)
 
@@ -33,7 +31,7 @@ def custom(
     database_url: common.DatabaseURL,
 ) -> None:
     """Configure a database with custom values."""
-    console.log("[green]Configuring the database with custom settings...")
+    common.console.log("[green]Configuring the database with custom settings...")
     system(database_url, cores, memory_mb)
     extensions(database_url)
     schemas(database_url, pguser)
@@ -42,7 +40,7 @@ def custom(
 @app.command()
 def system(database_url: common.DatabaseURL, cores: Cores, memory_mb: MemoryMB) -> None:
     """Configure the database system parameters."""
-    console.log("[green]Configuring the system parameters...")
+    common.console.log("[green]Configuring the system parameters...")
     engine = dbcore.create_psycopg_engine(database_url)
     dbcore.configure_system(engine, cores, memory_mb)
 
@@ -50,7 +48,7 @@ def system(database_url: common.DatabaseURL, cores: Cores, memory_mb: MemoryMB) 
 @app.command()
 def extensions(database_url: common.DatabaseURL) -> None:
     """Configure the database extensions."""
-    console.log("[green]Configuring the extensions...")
+    common.console.log("[green]Configuring the extensions...")
     engine = dbcore.create_psycopg_engine(database_url)
     dbcore.configure_extensions(engine)
 
@@ -58,7 +56,7 @@ def extensions(database_url: common.DatabaseURL) -> None:
 @app.command()
 def schemas(database_url: common.DatabaseURL, pguser: PGUser) -> None:
     """Configure the database schemas."""
-    console.log("[green]Configuring the schemas...")
+    common.console.log("[green]Configuring the schemas...")
     engine = dbcore.create_psycopg_engine(database_url)
     dbcore.configure_schemas(engine, pguser)
 
@@ -66,6 +64,6 @@ def schemas(database_url: common.DatabaseURL, pguser: PGUser) -> None:
 @app.command()
 def reset(database_url: common.DatabaseURL) -> None:
     """Reset the database tables created by a BNA run."""
-    console.log("[green]Resetting the database tables...")
+    common.console.log("[green]Resetting the database tables...")
     engine = dbcore.create_psycopg_engine(database_url)
     dbcore.reset_tables(engine)

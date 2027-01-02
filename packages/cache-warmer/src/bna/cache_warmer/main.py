@@ -29,7 +29,6 @@ from typing import Annotated
 
 import aiohttp
 import pycountry
-import rich
 import typer
 from pyrosm import data
 
@@ -79,35 +78,33 @@ async def _run_downloads(
     clear_osm: bool = False,
 ) -> None:
     """Run the download pipeline using the provided BNADataStore."""
-    console = rich.get_console()
-
     async with downloader.create_session() as session:
-        console.log("Downloading state speed limits")
+        common.console.log("Downloading state speed limits")
         await bna_store.download_state_speed_limits(session, cache_only=cache_only)
-        console.log("Downloading city speed limits")
+        common.console.log("Downloading city speed limits")
         await bna_store.download_city_speed_limits(session, cache_only=cache_only)
 
         # Download US Census data.
         for i, (fips, abbr) in enumerate(us.states.mapping("fips", "abbr").items()):
             if fips in {"60", "66", "69", "72", "78"}:
                 continue
-            with console.status(
+            with common.console.status(
                 f"[{i + 1}/{len(us.states.STATES)}] Processing {abbr} ({fips})",
             ):
-                console.log(f"Downloading US Census data for {abbr} ({fips})")
+                common.console.log(f"Downloading US Census data for {abbr} ({fips})")
                 await bna_store.download_2020_census_blocks(
                     session, fips, cache_only=cache_only
                 )
-                console.log(f"Downloading LODES data for {abbr} ({fips})")
+                common.console.log(f"Downloading LODES data for {abbr} ({fips})")
                 await bna_store.download_lodes_data(
                     session,
                     abbr,
                     cache_only=cache_only,
                 )
-                console.log(f"Downloading US Census Place for {abbr} ({fips})")
+                common.console.log(f"Downloading US Census Place for {abbr} ({fips})")
                 place = datasource.PlaceAdapter(2025, fips)
                 await bna_store.fetch_from_source(session, place, cache_only=cache_only)
-                console.log(
+                common.console.log(
                     f"Downloading US Census County Subdivisions for {abbr} ({fips})"
                 )
                 cousub = datasource.CountySubdivisionAdapter(2025, fips)
@@ -117,11 +114,11 @@ async def _run_downloads(
 
         # Download Worldpop data.
         for i, country in enumerate(pycountry.countries):
-            with console.status(
+            with common.console.status(
                 f"[{i + 1}/{len(pycountry.countries)}] "
                 f"Downloading Worldpop data for {country.name}"
             ):
-                console.log(f"Downloading Worldpop data for {country.name}")
+                common.console.log(f"Downloading Worldpop data for {country.name}")
                 try:
                     await bna_store.download_worldpop(
                         session,
@@ -132,13 +129,13 @@ async def _run_downloads(
                         cache_only=cache_only,
                     )
                 except aiohttp.ClientResponseError as e:
-                    console.log(
+                    common.console.log(
                         f"Skipping Worldpop data for {country.name}: {e.message}"
                     )
 
         # Download OSM data.
         if clear_osm:
-            console.log("Deleting existing OSM data from cache")
+            common.console.log("Deleting existing OSM data from cache")
             await bna_store.clear_source(
                 datasource.OSMAdapter("all"), cache_only=cache_only
             )
@@ -166,10 +163,10 @@ async def _run_downloads(
 
         # Fetch the region files.
         for i, region in enumerate(osm_regions):
-            with console.status(
+            with common.console.status(
                 f"[{i + 1}/{len(osm_regions)}] Processing OSM {region}",
             ):
-                console.log(f"Downloading OSM data for {region}")
+                common.console.log(f"Downloading OSM data for {region}")
 
                 # Skip regions with known issues, ambiguities or overlap.
                 if region in {
@@ -192,7 +189,9 @@ async def _run_downloads(
                     "usa",
                     "wallis-et-futuna",
                 }:
-                    console.log(f"Skipping {region} due to ambiguity/issues/overlap")
+                    common.console.log(
+                        f"Skipping {region} due to ambiguity/issues/overlap"
+                    )
                     continue
 
                 # Fetch the region file.
@@ -203,9 +202,11 @@ async def _run_downloads(
                         cache_only=cache_only,
                     )
                 except asyncio.TimeoutError as e:  # noqa: UP041
-                    console.log(f"Timeout downloading OSM data for {region}: {e}")
+                    common.console.log(
+                        f"Timeout downloading OSM data for {region}: {e}"
+                    )
                 except (ValueError, aiohttp.ClientResponseError) as e:
-                    console.log(f"Error downloading OSM data for {region}: {e}")
+                    common.console.log(f"Error downloading OSM data for {region}: {e}")
 
 
 def _build_store(mirror: str | None) -> datastore.BNADataStore:

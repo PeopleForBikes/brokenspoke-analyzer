@@ -3,7 +3,6 @@
 import asyncio
 import pathlib
 
-import rich
 import typer
 from loguru import logger
 
@@ -91,9 +90,6 @@ async def prepare_(  # noqa: PLR0915
     worldpop_year: int,
 ) -> None:
     """Prepare and kicks off the analysis."""
-    # Prepare the Rich output.
-    console = rich.get_console()
-
     # Compute the OSM queries and city slug.
     structured_query, text_query, slug = analysis.osmnx_query(country, city, region)
 
@@ -124,8 +120,8 @@ async def prepare_(  # noqa: PLR0915
 
     async with downloader.create_session() as session:
         # Download the city boundaries.
-        console.log(f"[green]Fetching city boundaries for {city}...")
-        with console.status("Downloading..."):
+        common.console.log(f"[green]Fetching city boundaries for {city}...")
+        with common.console.status("Downloading..."):
             await bna_store.download_city_boundaries(
                 session=session,
                 structured_query=structured_query,
@@ -135,14 +131,14 @@ async def prepare_(  # noqa: PLR0915
             )
 
         # Download the OSMregion file.
-        console.log(
+        common.console.log(
             f"[green]Fetching the OSM region file for {osm_region}...",
         )
-        with console.status("Downloading..."):
+        with common.console.status("Downloading..."):
             region_file_path = await bna_store.download_osm_data(session, osm_region)
 
     # Reduce the osm file with osmium.
-    console.log(f"[green]Reducing the OSM file for {city} with osmium...")
+    common.console.log(f"[green]Reducing the OSM file for {city} with osmium...")
     polygon_file = data_dir / f"{slug}.geojson"
     pfb_osm_file = pathlib.Path(f"{slug}.osm")
     analysis.prepare_city_file(data_dir, region_file_path, polygon_file, pfb_osm_file)
@@ -152,35 +148,37 @@ async def prepare_(  # noqa: PLR0915
         country_iso = utils.country_iso_alpha3(country)
         if country_iso is None:
             # Create synthetic population.
-            console.log("[green]Preparing synthetic population...")
+            common.console.log("[green]Preparing synthetic population...")
             synthetic_population = analysis.create_synthetic_population_from_file(
                 polygon_file, block_size, block_population
             )
             # Simulate the census blocks.
-            console.log("[green]Simulating census blocks...")
+            common.console.log("[green]Simulating census blocks...")
             analysis.simulate_census_blocks(data_dir, synthetic_population)
         else:
             async with downloader.create_session() as session:
-                console.log(f"[green]Fetching WorldPop ({worldpop_year}) data...")
-                with console.status("Downloading..."):
+                common.console.log(
+                    f"[green]Fetching WorldPop ({worldpop_year}) data..."
+                )
+                with common.console.status("Downloading..."):
                     await bna_store.download_worldpop(
                         session, country_iso, worldpop_year, polygon_file
                     )
         # Change the speed limit.
         city_speed = city_speed_limit or common.DEFAULT_CITY_SPEED_LIMIT
-        console.log(
+        common.console.log(
             f"[green]Adjusting default city speed limit to {city_speed} mph...",
         )
         analysis.change_speed_limit(data_dir, city, state_abbrev, city_speed)
     else:
         # Fetch the data.
         async with downloader.create_session() as session:
-            console.log("[green]Fetching US state speed limits...")
-            with console.status("Downloading..."):
+            common.console.log("[green]Fetching US state speed limits...")
+            with common.console.status("Downloading..."):
                 await bna_store.download_state_speed_limits(session)
 
-            console.log("[green]Fetching US city speed limits...")
-            with console.status("Downloading..."):
+            common.console.log("[green]Fetching US city speed limits...")
+            with common.console.status("Downloading..."):
                 await bna_store.download_city_speed_limits(session)
 
             if state_abbrev.lower() == "pr":
@@ -189,7 +187,7 @@ async def prepare_(  # noqa: PLR0915
                 )
             else:
                 if not lodes_year:
-                    console.log("[green]Autodetecting latest LODES year...")
+                    common.console.log("[green]Autodetecting latest LODES year...")
                     try:
                         lodes_year = await downloader.autodetect_latest_lodes_year(
                             session,
@@ -197,20 +195,22 @@ async def prepare_(  # noqa: PLR0915
                         )
                     except ValueError as e:
                         lehd_url = f"{downloader.LODES_URL}/{state_abbrev.lower()}/od"
-                        console.log(f"[red]Autodetection failed: {e}.")
-                        console.log(f"[red]Check {lehd_url} manually.")
+                        common.console.log(f"[red]Autodetection failed: {e}.")
+                        common.console.log(f"[red]Check {lehd_url} manually.")
                         raise
-                    console.log(f"[green]LODES year found: {lodes_year}")
+                    common.console.log(f"[green]LODES year found: {lodes_year}")
 
                 # Download the job data, whether its year was given or detected.
-                console.log(f"[green]Fetching US employment data ({lodes_year})...")
-                with console.status("Downloading..."):
+                common.console.log(
+                    f"[green]Fetching US employment data ({lodes_year})..."
+                )
+                with common.console.status("Downloading..."):
                     await bna_store.download_lodes_data(
                         session,
                         state_abbrev,
                         lodes_year,
                     )
 
-            console.log("[green]Fetching US census blocks (2020)...")
-            with console.status("Downloading..."):
+            common.console.log("[green]Fetching US census blocks (2020)...")
+            with common.console.status("Downloading..."):
                 await bna_store.download_2020_census_blocks(session, state_fips)

@@ -4,7 +4,6 @@ import asyncio
 import pathlib
 from typing import Annotated
 
-import rich
 import typer
 from click.core import ParameterSource
 from loguru import logger
@@ -15,7 +14,6 @@ from bna.lib.core import (
 )
 
 app = typer.Typer()
-console = rich.get_console()
 
 
 def allow_only_env_var(
@@ -105,7 +103,7 @@ def s3(
     with_bundle: common.WithBundle = False,
 ) -> pathlib.Path:
     """Export results to a S3 bucket following the PFB calver convention."""
-    with console.status("[green]Uploading results to AWS S3..."):
+    with common.console.status("[green]Uploading results to AWS S3..."):
         return asyncio.run(
             s3_(
                 database_url,
@@ -127,7 +125,7 @@ def s3_custom(
     with_bundle: common.WithBundle = False,
 ) -> pathlib.Path:
     """Export results to a custom S3 bucket."""
-    with console.status("[green]Uploading results to AWS S3..."):
+    with common.console.status("[green]Uploading results to AWS S3..."):
         return asyncio.run(
             s3_custom_(database_url, bucket_name, s3_dir, with_bundle=with_bundle)
         )
@@ -154,7 +152,7 @@ def r2(
     - R2_ACCESS_KEY_ID
     - R2_SECRET_ACCESS_KEY
     """
-    with console.status("[green]Uploading results to Cloudflare R2..."):
+    with common.console.status("[green]Uploading results to Cloudflare R2..."):
         asyncio.run(
             r2_(
                 database_url,
@@ -186,7 +184,7 @@ def r2_custom(
     - R2_ACCESS_KEY_ID
     - R2_SECRET_ACCESS_KEY
     """
-    with console.status("[green]Uploading results to Cloudflare R2..."):
+    with common.console.status("[green]Uploading results to Cloudflare R2..."):
         asyncio.run(
             r2_custom_(database_url, bucket_name, s3_dir, with_bundle=with_bundle)
         )
@@ -198,7 +196,7 @@ def _local(
     *,
     with_bundle: bool = False,
 ) -> None:
-    console.log(f"[green]Saving results to {export_dir}...")
+    common.console.log(f"[green]Saving results to {export_dir}...")
     exporter.local_files(
         database_url=database_url,
         export_dir=export_dir,

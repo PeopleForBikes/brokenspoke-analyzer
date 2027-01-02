@@ -5,7 +5,6 @@ from typing import Annotated
 
 import typer
 from loguru import logger
-from rich.console import Console
 from rich.logging import RichHandler
 from rich.markup import escape
 
@@ -43,7 +42,7 @@ def _verbose_callback(value: int) -> None:
     # Add the logger, on stderr so that logs never mix with a command's output.
     logger.add(
         RichHandler(
-            console=Console(stderr=True),
+            console=common.console,
             markup=True,
             rich_tracebacks=True,
             tracebacks_show_locals=True,
